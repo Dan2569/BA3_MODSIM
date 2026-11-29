@@ -6,7 +6,6 @@ import metric as mt
 import numpy as np
 from scipy import stats
 
-
 class ScenarioType(Enum):
     S1 = "Anneau de Sugiyama"
     S2 = "Balayage en densité"
@@ -17,9 +16,11 @@ class ScenarioType(Enum):
 
 class Scenario:
     def __init__(self, scenario=ScenarioType.S1, single_lane=True):
+        self.single_lane   = single_lane
+        self.v_hist        = list()
+        self.gap_hist      = list()
         self.scenario      = scenario
-        self.single_lane   = single_lane if scenario == ScenarioType.S1 else False
-        self.n_lanes       = 1 if self.single_lane else 2*cp.N_LANES
+        self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(2)) #TODO: Remettre à 20 une fois les tests validés
         self.v_equilibre   = 7
         self.t_end         = 600
@@ -39,7 +40,7 @@ class Scenario:
             case ScenarioType.S1:
                 # 1m de perturbations toujours a ajouter et le min gap est WRONG
                 self.circ_stad = cp.make_circle(230.0)
-                self.N         = 22
+                self.N         = [22 for _ in self.seeds]
                 self.veh       = []
                 for seed in self.seeds:
                     veh        = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform                        
@@ -51,11 +52,12 @@ class Scenario:
                 min_gap        = 2.0
                 self.circ_stad = cp.make_stadium()
                 max            = int(self.circ_stad.L // (cp.VEH_LENGTH + min_gap))
-                self.N         = [randint(10, max)//(cp.N_LANES*2) for _ in range(20)]
+                div            = 1 if self.single_lane else 2*cp.N_LANES
+                self.N     = [(randint(10, max)//div) for _ in range(len(self.seeds))]
                 self.veh       = [cp.place_vehicles(self.circ_stad, self.N[i], "random", 2.0, self.seeds[i]) for i in range(len(self.seeds))]
 
             case ScenarioType.S3:
-                self.N              = [40//(cp.N_LANES*2)]
+                self.N          = [40] if self.single_lane else [40//(2*cp.N_LANES)]
                 self.circ_stad      = cp.make_stadium()
                 self.veh            = [cp.place_vehicles(self.circ_stad, self.N[0])]
                 self.t_w            = 200
@@ -107,6 +109,7 @@ class Scenario:
         simulations = [] # temp
         times = np.arange(0.0, self.t_end + self.dt, self.dt) #need to change this line, but thats how i pass times to the helop function for now
         for simulation in self.veh:
+            print("Daniel")
 
             # _____INIT TABLES_____
             # not up to date since now can overtake -> not fixed number of cars on one lane then
@@ -122,7 +125,11 @@ class Scenario:
 
             # _____SIMULATION_____
             simulations.append(self._simulation_loop(simulation, times, positions, speeds, accelerations, gaps, collisions, strategy))
-
+            
+            #______BACKUP_________
+            self.v_hist.append(speeds)
+            self.gap_hist.append(gaps)
+             
         self.results = self.compute_results(simulations, times, confidence_level)
         self.print_results(self.results)
         return self.results
@@ -137,6 +144,9 @@ class Scenario:
         D_99  = np.zeros((len(simulations), self.n_lanes))
         sat   = np.zeros((len(simulations), self.n_lanes))
         E_bar = np.zeros((len(simulations), self.n_lanes))
+        min_g = np.zeros((len(simulations), self.n_lanes))
+        eps_t = np.zeros((len(simulations), self.n_lanes))
+        
 
         #_____BUILD_TRAJECTORIES_____
         trajectories = [
@@ -153,15 +163,27 @@ class Scenario:
                 D_99[i, j]  = traj.percentile_deceleration(self.t_w, self.t_end)
                 sat[i, j]   = traj.saturation_fraction(self.t_w, self.t_end)
                 E_bar[i, j] = traj.mean_equilibrium_distance(self.t_w, self.t_end)
+                min_g[i, j] = traj.min_gap(self.t_w, self.t_end)
+                eps_t[i, j] = traj.convergence_time(0.3, 190) if self.scenario == ScenarioType.S3 else None
+                self.E_hist = traj.equilibrium_distance()
+
+                
                 # convergence time for s3, need find epsilon (dunno)
                 # E_barre/N pour S2, pas sur de comment faire pour celui ci, faire le plotlib dans cette methode i guess (probleme de demain anyway)
-
-        return {"Q"    : self._mean_metric(Q, confidence_level),
-                "C"    : self._mean_metric(C, confidence_level),
-                "D_max": self._mean_metric(D_max, confidence_level),
-                "D_99" : self._mean_metric(D_99, confidence_level),
-                "sat"  : self._mean_metric(sat, confidence_level),
-                "E_bar": self._mean_metric(E_bar, confidence_level)}
+                
+        measure             =  {"Q"    : self._mean_metric(Q, confidence_level),
+                                    "C"    : self._mean_metric(C, confidence_level),
+                                    "D_max": self._mean_metric(D_max, confidence_level),
+                                    "D_99" : self._mean_metric(D_99, confidence_level),
+                                    "sat"  : self._mean_metric(sat, confidence_level),
+                                    "E_bar": self._mean_metric(E_bar, confidence_level)}
+            
+        if self.scenario == ScenarioType.S3:
+            measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
+            measure["Convergence_time"]     = self._mean_metric(eps_t, confidence_level)
+            
+        
+        return measure
 
 
     def _mean_metric(self, metric, cl):
