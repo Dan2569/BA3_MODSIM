@@ -5,6 +5,7 @@ import circuit_template as cp
 import metric as mt
 import numpy as np
 from scipy import stats
+import copy
 
 class ScenarioType(Enum):
     S1 = "Anneau de Sugiyama"
@@ -24,13 +25,13 @@ class Scenario:
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(2)) #TODO: Remettre à 20 une fois les tests validés
-        self.v_equilibre   = 7
+        self.v_equilibre   = 30
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
         self.params        = {"v0": self.v_equilibre,               # vitesse désirée (d'équilibre) (m/s)
                               "s0": 2.0,                            # distance pare-chocs (m)
-                              "T": 1.5,                             # temps inter-véhiculaire (s)
+                              "T": 0.15,                             # temps inter-véhiculaire (s)
                               "a_max": 3,                           # accélération max (m/s^2)
                               "b": 9,                               # décélération de confort (m/s^2)
                               "delta": 4.0,                         # Exposant d'accélération (loi IDM)
@@ -72,6 +73,7 @@ class Scenario:
 
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, strategy=cp.Strategy.dampStopNGo):
         '''Prends 1 seed de veh avec ses 4 voies et run la simulation, update les tableaux'''
+        self.params["strategy"] = strategy
         #_____MASK_____
         lanes = []
         if self.single_lane:
@@ -128,7 +130,7 @@ class Scenario:
                 collisions    = [[] for _ in range(self.n_lanes)]
 
                 # _____SIMULATION_____
-                simulations.append(self._simulation_loop(simulation, times, positions, speeds, accelerations, gaps, collisions, strategy))
+                simulations.append(self._simulation_loop(copy.deepcopy(simulation), times, positions, speeds, accelerations, gaps, collisions, strategy))
                 
                 #______BACKUP_________
                 self.v_hist.append(speeds)

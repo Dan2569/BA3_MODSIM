@@ -310,6 +310,7 @@ def cth_lineaire(gap, v, dv, params):
 
     return np.minimum(a_libre, a_variation)
 
+
 def idm(gap, v, dv, params):
     """Modèle IDM (Intelligent Driver Model)."""
     v0 = params["v0"]
@@ -390,6 +391,7 @@ def step(s, v, dt, circuit, params):
 
     # 3. Collisions (gap incrémental) et replacement derrière le leader
     impacts = []
+    gap_raw = np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE)
     for _ in range(N + 1):
         gap_new = gap + np.where(has, dist[lead_safe], 0.0) - dist
         neg = has & (gap_new < -1e-9)
@@ -399,13 +401,12 @@ def step(s, v, dt, circuit, params):
         if not todo.any():                       # cas pathologique (anneau entier en collision)
             todo = neg
         for i in np.flatnonzero(todo):
-            n_veh = [i for i, x in enumerate(todo) if x == True]
-            impact = (params.get("t", 0.0),n_veh,v_new[i] - v_new[lead_safe[i]])
+            impact = (params.get("t", 0.0), int(i), float(v_new[i] - v_new[lead_safe[i]]))
             impacts.append(impact)
         dist = np.where(todo, dist + gap_new, dist)   # recule jusqu'à gap = 0
         v_new = np.where(todo, v_new[lead_safe], v_new)   # prend la vitesse du leader
 
     s_new = np.mod(s + dist, L)
     gap_final = np.where(has, np.maximum(gap + dist[lead_safe] - dist, 0.0), GAP_LIBRE)   # gap APRÈS le pas
-    info = {"a_eff": a_eff, "sat": sat, "impacts": np.array(impacts), "dist": dist, "gap": gap_final}
+    info = {"a_eff": a_eff, "sat": sat, "impacts": impacts, "dist": dist, "gap": gap_raw}
     return s_new, v_new, info
