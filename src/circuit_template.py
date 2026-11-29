@@ -361,7 +361,6 @@ def integrer_scipy(gap, v, has, lead_safe, dt, params):
     sol = solve_ivp(xdot, t_integration, x0, t_eval=[dt], rtol=1e-3, atol=1e-4)
     return sol.y[:N, -1], np.clip(sol.y[N:, -1], 0.0, VLIM)
 
-
 def step(s, v, dt, circuit, params):
     """Un pas de temps dt pour UNE file de véhicules (une voie, un sens de circulation).
 

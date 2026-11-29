@@ -15,10 +15,12 @@ class ScenarioType(Enum):
 
 
 class Scenario:
-    def __init__(self, scenario=ScenarioType.S1, single_lane=True):
+    def __init__(self, scenario=ScenarioType.S1, single_lane=True,eps=0.1):
+        self.eps           = eps
         self.single_lane   = single_lane
         self.v_hist        = list()
         self.gap_hist      = list()
+        self.veh           = dict()
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(2)) #TODO: Remettre à 20 une fois les tests validés
@@ -39,29 +41,31 @@ class Scenario:
         match scenario:
             case ScenarioType.S1:
                 # 1m de perturbations toujours a ajouter et le min gap est WRONG
-                self.circ_stad = cp.make_circle(230.0)
-                self.N         = [22 for _ in self.seeds]
-                self.veh       = []
+                self.circ_stad      = cp.make_circle(230.0)
+                self.veh[22]        = [] 
                 for seed in self.seeds:
-                    veh        = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform                        
+                    veh             = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform                        
                     veh["v"][:]     = 0.0
                     rng             = np.random.default_rng(seed)
                     veh["s"]        = np.mod(veh["s"] + rng.uniform(-1, 1, size=len(veh["s"])), self.circ_stad.L)
-                    self.veh.append(veh)
+                    self.veh[22].append(veh)
+
             case ScenarioType.S2:
                 min_gap        = 2.0
                 self.circ_stad = cp.make_stadium()
                 max            = int(self.circ_stad.L // (cp.VEH_LENGTH + min_gap))
-                div            = 1 if self.single_lane else 2*cp.N_LANES
-                self.N     = [(randint(10, max)//div) for _ in range(len(self.seeds))]
-                self.veh       = [cp.place_vehicles(self.circ_stad, self.N[i], "random", 2.0, self.seeds[i]) for i in range(len(self.seeds))]
-
+                for N in range(10,max+1,10):
+                    self.veh[N] = []
+                    for seed in self.seeds:
+                        self.veh[N].append(cp.place_vehicles(self.circ_stad, N, "random", min_gap, seed))
+                        
             case ScenarioType.S3:
-                self.N          = [40] if self.single_lane else [40//(2*cp.N_LANES)]
+                self.N              = 40 if self.single_lane else 40//(2*cp.N_LANES)
+                self.veh[self.N]    = []
                 self.circ_stad      = cp.make_stadium()
-                self.veh            = [cp.place_vehicles(self.circ_stad, self.N[0])]
+                self.veh[self.N].append(cp.place_vehicles(self.circ_stad, self.N))
                 self.t_w            = 200
-                self.veh[0]["v"][:] = self.v_equilibre
+                self.veh[self.N][0]["v"][:] = self.v_equilibre #Il faut encore fix la vitesse à l'equilibre, trouver comment l'avoir
 
         self.play_scenario()
 
@@ -106,32 +110,32 @@ class Scenario:
     def play_scenario(self, confidence_level=0.95, strategy=cp.Strategy.dampStopNGo):
         '''NP for now, probably can do better time complexity (not a dictionary pro) -> hehe fixed ;)'''
 
-        simulations = [] # temp
         times = np.arange(0.0, self.t_end + self.dt, self.dt) #need to change this line, but thats how i pass times to the helop function for now
-        for simulation in self.veh:
-            print("Daniel")
+        self.results = dict()
+        for N_veh, vehs in self.veh.items():
+            simulations = [] # temp
+            for simulation in vehs:
+                # _____INIT TABLES_____
+                # not up to date since now can overtake -> not fixed number of cars on one lane then
+                times = np.arange(0.0, self.t_end + self.dt, self.dt)
+                T = len(times)
+                N = N_veh
 
-            # _____INIT TABLES_____
-            # not up to date since now can overtake -> not fixed number of cars on one lane then
-            times = np.arange(0.0, self.t_end + self.dt, self.dt)
-            T = len(times)
-            N = len(simulation["s"]) // 4
+                positions     = np.zeros((self.n_lanes, T, N))
+                speeds        = np.zeros((self.n_lanes, T, N))
+                accelerations = np.zeros((self.n_lanes, T, N))
+                gaps          = np.zeros((self.n_lanes, T, N))
+                collisions    = [[] for _ in range(self.n_lanes)]
 
-            positions     = np.zeros((self.n_lanes, T, N))
-            speeds        = np.zeros((self.n_lanes, T, N))
-            accelerations = np.zeros((self.n_lanes, T, N))
-            gaps          = np.zeros((self.n_lanes, T, N))
-            collisions    = [[] for _ in range(self.n_lanes)]
-
-            # _____SIMULATION_____
-            simulations.append(self._simulation_loop(simulation, times, positions, speeds, accelerations, gaps, collisions, strategy))
-            
-            #______BACKUP_________
-            self.v_hist.append(speeds)
-            self.gap_hist.append(gaps)
-             
-        self.results = self.compute_results(simulations, times, confidence_level)
-        self.print_results(self.results)
+                # _____SIMULATION_____
+                simulations.append(self._simulation_loop(simulation, times, positions, speeds, accelerations, gaps, collisions, strategy))
+                
+                #______BACKUP_________
+                self.v_hist.append(speeds)
+                self.gap_hist.append(gaps)
+            self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
+            print(f"N {N_veh}")
+            self.print_results(self.results[N_veh])
         return self.results
 
 
@@ -145,7 +149,7 @@ class Scenario:
         sat   = np.zeros((len(simulations), self.n_lanes))
         E_bar = np.zeros((len(simulations), self.n_lanes))
         min_g = np.zeros((len(simulations), self.n_lanes))
-        eps_t = np.zeros((len(simulations), self.n_lanes))
+        eps_t = np.full((len(simulations), self.n_lanes), np.nan)
         
 
         #_____BUILD_TRAJECTORIES_____
@@ -164,7 +168,7 @@ class Scenario:
                 sat[i, j]   = traj.saturation_fraction(self.t_w, self.t_end)
                 E_bar[i, j] = traj.mean_equilibrium_distance(self.t_w, self.t_end)
                 min_g[i, j] = traj.min_gap(self.t_w, self.t_end)
-                eps_t[i, j] = traj.convergence_time(0.3, 190) if self.scenario == ScenarioType.S3 else None
+                eps_t[i, j] = traj.convergence_time(self.eps, 203) if self.scenario == ScenarioType.S3 else None
                 self.E_hist = traj.equilibrium_distance()
 
                 
