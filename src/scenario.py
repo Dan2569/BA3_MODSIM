@@ -19,19 +19,20 @@ class Scenario:
     def __init__(self, scenario=ScenarioType.S1, single_lane=True,eps=0.1):
         self.eps           = eps
         self.single_lane   = single_lane
+        self.x_hist        = list()
         self.v_hist        = list()
         self.gap_hist      = list()
         self.veh           = dict()
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(2)) #TODO: Remettre à 20 une fois les tests validés
-        self.v_equilibre   = 30
+        self.v_equilibre   = 7
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
         self.params        = {"v0": self.v_equilibre,               # vitesse désirée (d'équilibre) (m/s)
                               "s0": 2.0,                            # distance pare-chocs (m)
-                              "T": 0.15,                             # temps inter-véhiculaire (s)
+                              "T": 1.5,                             # temps inter-véhiculaire (s)
                               "a_max": 3,                           # accélération max (m/s^2)
                               "b": 9,                               # décélération de confort (m/s^2)
                               "delta": 4.0,                         # Exposant d'accélération (loi IDM)
@@ -52,11 +53,14 @@ class Scenario:
                     self.veh[22].append(veh)
 
             case ScenarioType.S2:
-                min_gap        = 2.0
-                self.circ_stad = cp.make_stadium()
-                max            = int(self.circ_stad.L // (cp.VEH_LENGTH + min_gap))
-                for N in range(10,max+1,10):
-                    self.veh[N] = []
+                min_gap          = 2.0
+                self.circ_stad   = cp.make_stadium()
+                n_max            = int(self.circ_stad.L // (cp.VEH_LENGTH + min_gap))
+                N_values         = list(range(10,n_max+1,10))
+                if N_values[-1] != n_max:
+                    N_values.append(n_max)
+                for N in N_values:
+                    self.veh[N]  = []
                     for seed in self.seeds:
                         self.veh[N].append(cp.place_vehicles(self.circ_stad, N, "random", min_gap, seed))
                         
@@ -85,14 +89,25 @@ class Scenario:
                 for lane in range(cp.N_LANES):
                     idx = np.flatnonzero((veh["direction"] == direction) & (veh["lane"] == lane))
                     lanes.append(idx)
-
-        for k, t in enumerate(times):
+        
+        #_____TABLES_INITIALIZATION_____
+        for lane, indices in enumerate(lanes):
+            positions[lane, 0]     = veh["s"][indices]
+            speeds[lane][0]        = veh["v"][indices]
+            accelerations[lane][0] = 0
+            gaps[lane][0] = cp.neighbours(veh, self.circ_stad.L)[1][indices]
+            
+        for k, t in enumerate(times[1:],start=1):
             for lane, indices in enumerate(lanes):
                 #_____STEP_____
-                if 200.0 <=t<= 203.0 and self.scenario == ScenarioType.S3:
-                    self.params["forced"] = {0: -cp.BMAX}
-                else:
-                    self.params["forced"] = {}
+                is_braking = False
+                if self.scenario == ScenarioType.S3:
+                    k_start           = round(200.0 / self.dt)
+                    k_end             = round(203.0 / self.dt)
+                    is_braking        = (lane == 0
+                                        and k_start <= k < k_end)                         
+                self.params["forced"] = {0: -cp.BMAX} if is_braking else {}
+
                 # passed the direction to step, needs to handle the direction in which to step (and add it in argument too)
                 self.params["t"] = t
                 self.params["direction"] = veh["direction"][indices[0]]
@@ -135,6 +150,7 @@ class Scenario:
                 #______BACKUP_________
                 self.v_hist.append(speeds)
                 self.gap_hist.append(gaps)
+                self.x_hist.append(positions)
             self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
             print(f"N {N_veh}")
             self.print_results(self.results[N_veh])
@@ -144,14 +160,15 @@ class Scenario:
     def compute_results(self, simulations, times, confidence_level):
         '''build the trajectories to extract the data from the simulations, then mean it to produce one piece of result'''
         #_____INIT_TABLES_____
-        Q     = np.zeros((len(simulations), self.n_lanes))
-        C     = np.zeros((len(simulations), self.n_lanes))
-        D_max = np.zeros((len(simulations), self.n_lanes))
-        D_99  = np.zeros((len(simulations), self.n_lanes))
-        sat   = np.zeros((len(simulations), self.n_lanes))
-        E_bar = np.zeros((len(simulations), self.n_lanes))
-        min_g = np.zeros((len(simulations), self.n_lanes))
-        eps_t = np.full((len(simulations), self.n_lanes), np.nan)
+        Q        = np.zeros((len(simulations), self.n_lanes))
+        C        = np.zeros((len(simulations), self.n_lanes))
+        D_max    = np.zeros((len(simulations), self.n_lanes))
+        D_99     = np.zeros((len(simulations), self.n_lanes))
+        sat      = np.zeros((len(simulations), self.n_lanes))
+        E_bar    = np.zeros((len(simulations), self.n_lanes))
+        min_g    = np.zeros((len(simulations), self.n_lanes))
+        eps_t    = np.full((len(simulations), self.n_lanes), np.nan)
+        v_impact = np.full((len(simulations), self.n_lanes), np.nan)
         
 
         #_____BUILD_TRAJECTORIES_____
@@ -163,26 +180,27 @@ class Scenario:
         #_____BUILD_DATA_FROM_TRAJECTORIES_____
         for i, row in enumerate(trajectories):
             for j, traj in enumerate(row):
-                Q[i, j]     = traj.flow_Q(self.t_w, self.t_end)
-                C[i, j]     = traj.collision_count()
-                D_max[i, j] = traj.max_deceleration(self.t_w, self.t_end)
-                D_99[i, j]  = traj.percentile_deceleration(self.t_w, self.t_end)
-                sat[i, j]   = traj.saturation_fraction(self.t_w, self.t_end)
-                E_bar[i, j] = traj.mean_equilibrium_distance(self.t_w, self.t_end)
-                min_g[i, j] = traj.min_gap(self.t_w, self.t_end)
-                eps_t[i, j] = traj.convergence_time(self.eps, 203) if self.scenario == ScenarioType.S3 else None
-                self.E_hist = traj.equilibrium_distance()
-
-                
+                Q[i, j]           = traj.flow_Q(self.t_w, self.t_end)
+                C[i, j]           = traj.collision_count()
+                D_max[i, j]       = traj.max_deceleration(self.t_w, self.t_end)
+                D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end)
+                sat[i, j]         = traj.saturation_fraction(self.t_w, self.t_end)
+                E_bar[i, j]       = traj.mean_equilibrium_distance(self.t_w, self.t_end)
+                min_g[i, j]       = traj.min_gap(self.t_w, self.t_end)
+                eps_t[i, j]       = traj.convergence_time(self.eps, 203) if self.scenario == ScenarioType.S3 else None
+                self.E_hist       = traj.equilibrium_distance()
+                if traj.collision_count() > 0:
+                    v_impact[i, j]    = traj.impact_speeds().mean()
                 # convergence time for s3, need find epsilon (dunno)
                 # E_barre/N pour S2, pas sur de comment faire pour celui ci, faire le plotlib dans cette methode i guess (probleme de demain anyway)
                 
         measure             =  {"Q"    : self._mean_metric(Q, confidence_level),
-                                    "C"    : self._mean_metric(C, confidence_level),
-                                    "D_max": self._mean_metric(D_max, confidence_level),
-                                    "D_99" : self._mean_metric(D_99, confidence_level),
-                                    "sat"  : self._mean_metric(sat, confidence_level),
-                                    "E_bar": self._mean_metric(E_bar, confidence_level)}
+                                    "C"       : self._mean_metric(C, confidence_level),
+                                    "V_impact": self._mean_metric(v_impact, confidence_level),
+                                    "D_max"   : self._mean_metric(D_max, confidence_level),
+                                    "D_99"    : self._mean_metric(D_99, confidence_level),
+                                    "sat"     : self._mean_metric(sat, confidence_level),
+                                    "E_bar"   : self._mean_metric(E_bar, confidence_level)}
             
         if self.scenario == ScenarioType.S3:
             measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
@@ -192,17 +210,15 @@ class Scenario:
         return measure
 
 
-    def _mean_metric(self, metric, cl):
-        n    = metric.shape[0]
-        if n < 2:
-            return metric[0], np.zeros(metric.shape[1])
-
-        mean = np.mean(metric, axis=0)
-        #ddof=1 -> Bessel's correction aaskip si ddof=0 -> underestimates the true variance
-        std  = np.std(metric, axis=0, ddof=1)
-        #stats.t.ppf to calculate the  the Z for a given confidence level with n-1 degrees of freedom (geeksforgeeks)
-        error_margin = stats.t.ppf((1.0 + cl) / 2.0, df=n - 1) * (std / np.sqrt(n))
-
+    def _mean_metric(self, metric, cl): 
+        n    = np.sum(~np.isnan(metric), axis=0)
+        mean = np.nanmean(metric, axis=0)
+        std  = np.nanstd(metric, axis=0, ddof=1)
+        error_margin = np.where(
+            n >= 2,
+            stats.t.ppf((1.0 + cl) / 2.0, df=np.maximum(n - 1, 1)) * (std / np.sqrt(np.maximum(n, 1))),
+            0.0
+        )
         return mean, error_margin
 
 
