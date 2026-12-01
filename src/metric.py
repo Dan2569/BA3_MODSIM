@@ -83,7 +83,7 @@ class Trajectory:
             return t[0]           # sous eps dès le départ
         if above[-1] == len(E) - 1:
             return np.inf                   # jamais stabilisé
-        return t[above[-1] + 1]        # instant suivant le dernier dépassement
+        return t[above[-1] + 1] - t[t_start]      # instant suivant le dernier dépassement
 
     def min_gap(self,t_w=None, t_end=None):
         m = self._mask(t_w,t_end)

@@ -26,7 +26,7 @@ class Scenario:
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(2)) #TODO: Remettre à 20 une fois les tests validés
-        self.v_equilibre   = 7
+        self.v_equilibre   = 30
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
@@ -105,7 +105,7 @@ class Scenario:
                     k_start           = round(200.0 / self.dt)
                     k_end             = round(203.0 / self.dt)
                     is_braking        = (lane == 0
-                                        and k_start <= k < k_end)                         
+                                        and k_start <= k <= k_end)                         
                 self.params["forced"] = {0: -cp.BMAX} if is_braking else {}
 
                 # passed the direction to step, needs to handle the direction in which to step (and add it in argument too)
@@ -115,11 +115,11 @@ class Scenario:
                 veh["s"][indices], veh["v"][indices] = s_new, v_new
 
                 #_____UPDATING_THE_TABLES_____
-                positions[lane, k]     = positions[lane, k - 1] + infos["dist"]
-                speeds[lane][k]        = v_new
+                positions[lane, k]     = positions[lane, k - 1] + infos["dist"] #valeur après collisioon
+                speeds[lane][k]        = v_new #valeur après collision
                 accelerations[lane][k] = infos["a_eff"]
-                gaps[lane][k]          = infos["gap"] # a ajouter dans step, pas ici de le faire
-                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  # fix the impact output in step to match dan version of trajectory
+                gaps[lane][k]          = infos["gap"] # gap avant la collision
+                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  # fix the impact output in step to match dan version of trajectory + impact avant la résolution de collision
 
         return times, positions, speeds, accelerations, gaps, collisions
 
@@ -152,6 +152,7 @@ class Scenario:
                 self.gap_hist.append(gaps)
                 self.x_hist.append(positions)
             self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
+            self.E_hist[N_veh]  = self.results[N_veh]["E_t"]
             print(f"N {N_veh}")
             self.print_results(self.results[N_veh])
         return self.results
@@ -165,10 +166,12 @@ class Scenario:
         D_max    = np.zeros((len(simulations), self.n_lanes))
         D_99     = np.zeros((len(simulations), self.n_lanes))
         sat      = np.zeros((len(simulations), self.n_lanes))
+        E_t      = np.zeros((len(simulations), self.n_lanes))
         E_bar    = np.zeros((len(simulations), self.n_lanes))
         min_g    = np.zeros((len(simulations), self.n_lanes))
         eps_t    = np.full((len(simulations), self.n_lanes), np.nan)
         v_impact = np.full((len(simulations), self.n_lanes), np.nan)
+        inf_eps  = np.full((len(simulations), self.n_lanes), np.nan)
         
 
         #_____BUILD_TRAJECTORIES_____
@@ -185,6 +188,7 @@ class Scenario:
                 D_max[i, j]       = traj.max_deceleration(self.t_w, self.t_end)
                 D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end)
                 sat[i, j]         = traj.saturation_fraction(self.t_w, self.t_end)
+                E_t[i, j]         = traj.equilibrium_distance(self.w,self.t_end)
                 E_bar[i, j]       = traj.mean_equilibrium_distance(self.t_w, self.t_end)
                 min_g[i, j]       = traj.min_gap(self.t_w, self.t_end)
                 eps_t[i, j]       = traj.convergence_time(self.eps, 203) if self.scenario == ScenarioType.S3 else None
@@ -200,13 +204,15 @@ class Scenario:
                                     "D_max"   : self._mean_metric(D_max, confidence_level),
                                     "D_99"    : self._mean_metric(D_99, confidence_level),
                                     "sat"     : self._mean_metric(sat, confidence_level),
-                                    "E_bar"   : self._mean_metric(E_bar, confidence_level)}
+                                    "E_bar"   : self._mean_metric(E_bar, confidence_level),
+                                    "E_t"     : self._mean_metric(E_t, confidence_level)}
             
         if self.scenario == ScenarioType.S3:
             measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
+            inf_eps                         = np.isfinite(eps_t)
+            eps_t[np.isinf(eps_t)]          = np.nan
             measure["Convergence_time"]     = self._mean_metric(eps_t, confidence_level)
-            
-        
+            measure["Convergence_rate"]      = self._mean_metric(inf_eps, confidence_level)
         return measure
 
 
