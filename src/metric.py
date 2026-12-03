@@ -37,21 +37,30 @@ class Trajectory:
 
     def collision_count(self):
         return len(self.collisions)
-
-
-    def max_deceleration(self, t_w=None, t_end=None):
+    
+    def exclusion(self,t_w=None,t_end=None,exclude=None):
         m = self._mask(t_w, t_end)
-        return np.max(np.maximum(0, -self.a[m]))
+        a = self.a[m]
+        if exclude is not None:
+            keep = np.ones(a.shape[1], dtype=bool)
+            keep[exclude] = False
+            a = a[:, keep]
+        return a
 
 
-    def percentile_deceleration(self, t_w=None, t_end=None, q=99):
-        m = self._mask(t_w, t_end)
-        return np.percentile(np.maximum(0, -self.a[m]), q)
+    def max_deceleration(self, t_w=None, t_end=None,exclude=None):
+        a = self.exclusion(t_w,t_end,exclude)
+        return np.max(np.maximum(0, -a))
 
 
-    def saturation_fraction(self, t_w=None, t_end=None):
-        m = self._mask(t_w, t_end)
-        return np.mean(np.isclose(self.a[m], -B_MAX))
+    def percentile_deceleration(self, t_w=None, t_end=None, q=99,exclude=None):
+        a = self.exclusion(t_w,t_end,exclude)
+        return np.percentile(np.maximum(0, -a), q)
+
+
+    def saturation_fraction(self, t_w=None, t_end=None,exclude=None):
+        a = self.exclusion(t_w,t_end,exclude)
+        return np.mean(np.isclose(a, -B_MAX))
 
 
     def equilibrium_distance(self):
@@ -75,15 +84,14 @@ class Trajectory:
     #made by AI
     def convergence_time(self, eps=1e-9,t_start=None):
         m = self._mask(t_start, None)
-        E = self.equilibrium_distance()
-        E = E[m]
+        E = self.equilibrium_distance()[m]
         t = self.t[m]
         above = np.where(E >= eps)[0]       # indices où E est encore trop grand
         if len(above) == 0:
-            return t[0]           # sous eps dès le départ
+            return 0.0                      # sous eps dès le départ (temps relatif = 0)
         if above[-1] == len(E) - 1:
             return np.inf                   # jamais stabilisé
-        return t[above[-1] + 1] - t[t_start]      # instant suivant le dernier dépassement
+        return t[above[-1] + 1] - t[0]
 
     def min_gap(self,t_w=None, t_end=None):
         m = self._mask(t_w,t_end)
