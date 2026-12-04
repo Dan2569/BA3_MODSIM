@@ -5,7 +5,7 @@
 \ProvidesPackage{ulb-template}[2025/01/01 ULB Report Template]
 
 %% ── Base ────────────────────────────────────────────────────
-\RequirePackage[a4paper, margin=2.5cm]{geometry}
+\RequirePackage[a4paper, margin=2cm]{geometry}
 \RequirePackage{iftex}
 
 \ifLuaTeX
@@ -94,8 +94,8 @@
 \titleformat{\subsubsection}
   {\needspace{2\baselineskip}\normalfont\normalsize\bfseries\sffamily}
   {\thesubsubsection}{1em}{}
-\titlespacing*{\section}      {0pt}{1.5em}{0.8em}
-\titlespacing*{\subsection}   {0pt}{1.2em}{0.6em}
+\titlespacing*{\section}      {0pt}{1.em}{0.4em}
+\titlespacing*{\subsection}   {0pt}{0.8em}{0.3em}
 \titlespacing*{\subsubsection}{0pt}{1em}{0.5em}
 
 \numberwithin{equation}{section}
