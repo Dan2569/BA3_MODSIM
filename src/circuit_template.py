@@ -408,5 +408,5 @@ def step(s, v, dt, circuit, params):
 
     s_new = np.mod(s + dist, L)
     gap_final = np.where(has, np.maximum(gap + dist[lead_safe] - dist, 0.0), GAP_LIBRE)   # gap APRÈS le pas
-    info = {"a_eff": a_eff, "sat": sat, "impacts": impacts, "dist": dist, "gap": gap_raw}
+    info = {"a_eff": a_eff, "sat": sat, "impacts": impacts, "dist": dist, "gap": gap_final}
     return s_new, v_new, info
