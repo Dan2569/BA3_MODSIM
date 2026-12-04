@@ -50,8 +50,9 @@ où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs 
 Le système est représenté avec des équations différentielles ordinaires couplant les positions et les vitesses qui sont intégrées numériquement sur chaque intervalle $\Delta t = 0{,}1\,\text{s}$.
 Ceci est fait à l'aide de la bibliothèque \texttt{scipy.integrate} 
 \subsection{Stratégies de conduite}
-%A voir si chaque paramètre varie
+%TODO : A voir si chaque paramètre varie
 Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+\paragraph{Amortissement (\texttt{dampStopNGo}) :}
 \begin{equation}
 \begin{aligned}
   s^*_n &= s_0 + v_n T, &\qquad a_{\text{libre}} &= \frac{v_0 - v_n}{T}, \\
@@ -59,12 +60,29 @@ Chaque stratégie de conduite est déterministe et dépend uniquement du leader 
 \end{aligned}
 \end{equation}
 où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
+La distance cible $s^*_n$ est linéaire à la vitesse $v_n$, alors que les deux accélérations sont mis en concurrence:
+$a_{\text{libre}}$ ramène le véhicule à la vitesse désirée $v0$ lorsqu'on se trouve en régime libre, tandis que
+$a_{\text{variation}}$ maintient le suivi du leader combinant la distance de la cible ($\frac{s_n - s^*_n}{T^2}$) et le terme d'amortissement($\frac{\Delta v_n}{T}$).
+L'opérateur $\min$ sélectionne la valeur la plus faibles, guarantissant la contrainte de sécurité et la stabilisation vers $v_0$
+
+\paragraph{Freinages doux (\texttt{minBreaks}) :} % À compléter (équation + motivation IDM)
+
+\paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
+
+% TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
+
+\subsection{Protocole et critères d'évaluation}
+%TODO : Description des 3 scénario
 
 
+%TODO : Formules et définition des 4 indicateurs
 
 \section{Résultats}\label{sec:resultats}
-
 Présentation des résultats des simulations (figures, tableaux).
+
+\subsection{Stabilité face à une perturbation (Scénario S1)}
+\subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
+\subsection{Réponse au freinage d'urgence (Scénario S3)}
 
 \section{Discussion}\label{sec:discussion}
 
