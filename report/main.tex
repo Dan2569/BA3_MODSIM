@@ -35,8 +35,14 @@
 
 %% ── Corps du rapport ────────────────────────────────────────
 \section{Modélisation}\label{sec:modelisation}
+Chaque conducteur adapte sa conduite par rapport à celui qui le précède. Dans cette dynamique, plusieurs paramètres sont à prendre en compte, tels que la sécurité, le confort, le débit du trafic et la stabilité de conduite. 
+Tous ces facteurs sont souvent contradictoires et ils peuvent être analysés dans un modèle microscopique appelé le \emph{car-following}.
 
-Description du modèle, des hypothèses et des paramètres.
+Dans ce modèle, pour $n \in [1,N]$ avec $N$ véhicules dans un circuit fermé périodique de longueur $L$, position $x_n$ et de vitesse $v_n = \dot{x}_n$, on notera:
+\begin{equation}
+  v = f(s_n,v_n,\Delta v)
+\end{equation}
+
 
 \section{Résultats}\label{sec:resultats}
 
