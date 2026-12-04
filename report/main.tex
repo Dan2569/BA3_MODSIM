@@ -35,13 +35,31 @@
 
 %% ── Corps du rapport ────────────────────────────────────────
 \section{Modélisation}\label{sec:modelisation}
+\subsection{Cadre mathématique et numérique}
 Chaque conducteur adapte sa conduite par rapport à celui qui le précède. Dans cette dynamique, plusieurs paramètres sont à prendre en compte, tels que la sécurité, le confort, le débit du trafic et la stabilité de conduite. 
 Tous ces facteurs sont souvent contradictoires et ils peuvent être analysés dans un modèle microscopique appelé le \emph{car-following}.
 
-Dans ce modèle, pour $n \in [1,N]$ avec $N$ véhicules dans un circuit fermé périodique de longueur $L$, position $x_n$ et de vitesse $v_n = \dot{x}_n$, on notera:
+Dans ce modèle, pour $n \in \{1,\dots,N\}$ avec $N$ véhicules de longueur $l$ sur un circuit fermé périodique de longueur $L$, de position $x_n$ et de vitesse $v_n = \dot{x}_n$, on notera :
 \begin{equation}
-  v = f(s_n,v_n,\Delta v)
+  \dot{v}_n = f(s_n, v_n, \Delta v_n), \qquad
+  s_n = x_{n-1} - x_n - l, \qquad
+  \Delta v_n = v_{n-1} - v_n
 \end{equation}
+où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
+
+Le système est représenté avec des équations différentielles ordinaires couplant les positions et les vitesses qui sont intégrées numériquement sur chaque intervalle $\Delta t = 0{,}1\,\text{s}$.
+Ceci est fait à l'aide de la bibliothèque \texttt{scipy.integrate} 
+\subsection{Stratégies de conduite}
+%A voir si chaque paramètre varie
+Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+\begin{equation}
+\begin{aligned}
+  s^*_n &= s_0 + v_n T, &\qquad a_{\text{libre}} &= \frac{v_0 - v_n}{T}, \\
+  a_{\text{variation}} &= \frac{s_n - s^*_n}{T^2} + \frac{\Delta v_n}{T}, &\qquad f_{\text{CTH}}(s_n, v_n, \Delta v_n) &= \min\left(a_{\text{libre}}, \, a_{\text{variation}}\right)
+\end{aligned}
+\end{equation}
+où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
+
 
 
 \section{Résultats}\label{sec:resultats}
