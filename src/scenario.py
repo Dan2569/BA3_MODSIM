@@ -9,6 +9,7 @@ import circuit_template as cp
 import metric as mt
 import numpy as np
 from scipy import stats
+from scipy.optimize import brentq
 import copy
 
 #_____ENUM_SCENARIOS_____
@@ -16,9 +17,6 @@ class ScenarioType(Enum):
     S1 = "Anneau de Sugiyama"
     S2 = "Balayage en densité"
     S3 = "Freinage d'urgence"
-
-
-
 
 class Scenario:
     def __init__(self, scenario=ScenarioType.S1, single_lane=True,eps=(0.1, 0.05, 0.01)):
@@ -33,20 +31,23 @@ class Scenario:
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(20)) #TODO: Remettre à 20 une fois les tests validés
-        self.v_equilibre   = 30
+        self.v_equilibre   = cp.VLIM
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
-        self.params        = {"v0": self.v_equilibre,               # vitesse désirée (d'équilibre) (m/s)
-                              "s0": 2.0,                            # distance pare-chocs (m)
-                              "T": 1.5,                             # temps inter-véhiculaire (s)
-                              "a_max": 3,                           # accélération max (m/s^2)
-                              "b": 9,                               # décélération de confort (m/s^2)
-                              "delta": 4.0,                         # Exposant d'accélération (loi IDM)
-                              "t": 0.0,                             # temps de simulation (s)
+        self.params        = {"v0": 7,
+                              "s0": 2.0,
+                              "T": 1.5,
+                              "a_max": 1.0,
+                              "b": 1.5,
+                              "b_leader": 2.0,
+                              "delta": 4.0,
+                              "tau": 0.8,
+                              "t": 0.0,
                               "direction": +1,
                               "strategy": cp.Strategy.dampStopNGo,
-                              "forced": {}}  
+                              "forced": {}
+                            }
         
         #_____SCENARIO_SETUP_____      
         match scenario:
@@ -81,11 +82,24 @@ class Scenario:
                 self.circ_stad      = cp.make_stadium()
                 self.veh[self.N].append(cp.place_vehicles(self.circ_stad, self.N))
                 self.t_w            = 200
-                self.veh[self.N][0]["v"][:] = self.v_equilibre #Il faut encore fix la vitesse à l'equilibre, trouver comment l'avoir
-
+                s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
+                self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"], 
+                                    (s_e - self.params["s0"]) / self.params["T"]))
         self.play_scenario()
 
 
+    def _equilibrium_speed(self, N_veh, strategy):
+        """Calcule la vitesse d'équilibre exacte v_e pour un N et une stratégie donnés."""
+        s_e = self.circ_stad.L / N_veh - cp.VEH_LENGTH
+        local_params = {**self.params, "strategy": strategy}
+
+        f = lambda v: float(cp.acceleration(s_e, v, 0.0, local_params))
+        if f(0.0) <= 0.0:
+            return 0.0
+        if f(local_params["v0"]) >= 0.0:
+            return float(local_params["v0"])
+        return brentq(f, 0.0, local_params["v0"])
+    
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
         '''Prends 1 seed de veh avec ses 4 voies et run la simulation, update les tableaux'''
         
@@ -146,12 +160,16 @@ class Scenario:
         gaps          = np.zeros((self.n_lanes, T, N_veh))
         collisions    = [[] for _ in range(self.n_lanes)]
 
+        sim = copy.deepcopy(simulation)
+        if self.scenario == ScenarioType.S3:
+            sim["v"][:] = self._equilibrium_speed(N_veh, strategy)
+
         #_____LOCAL_PARAMS_____
         local_params = copy.deepcopy(self.params)
         local_params["strategy"] = strategy
 
         return self._simulation_loop(
-            copy.deepcopy(simulation), times, positions, speeds,
+            sim, times, positions, speeds,
             accelerations, gaps, collisions, local_params
         )
 
