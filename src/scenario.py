@@ -35,7 +35,6 @@ class Scenario:
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
-<<<<<<< HEAD
         self.params        = {"v0": self.v_equilibre,               # vitesse désirée (d'équilibre) (m/s)
                               "s0": 2.0,                            # distance pare-chocs (m)
                               "T": 1.5,                             # temps inter-véhiculaire (s)
@@ -51,7 +50,6 @@ class Scenario:
                               "forced": {}}
 
         #_____SCENARIO_SETUP_____
-=======
         self.params        = {"v0": 7,
                               "s0": 2.0,
                               "T": 1.5,
@@ -65,9 +63,8 @@ class Scenario:
                               "strategy": cp.Strategy.dampStopNGo,
                               "forced": {}
                             }
-        
-        #_____SCENARIO_SETUP_____      
->>>>>>> simulation_engine
+
+        #_____SCENARIO_SETUP_____
         match scenario:
             case ScenarioType.S1:
                 # Anneau circulaire (L = 230 m), 22 véhicules perturbés de ±1 m, v0 = 0
@@ -101,16 +98,13 @@ class Scenario:
                 self.circ_stad      = cp.make_stadium()
                 self.veh[self.N].append(cp.place_vehicles(self.circ_stad, self.N))
                 self.t_w            = 200
-<<<<<<< HEAD
                 self.veh[self.N][0]["v"][:] = self.v_equilibre #Il faut encore fix la vitesse à l'equilibre, trouver comment l'avoir
 
         #self.play_scenario()
-=======
                 s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
-                self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"], 
+                self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"],
                                     (s_e - self.params["s0"]) / self.params["T"]))
         self.play_scenario()
->>>>>>> simulation_engine
 
 
     def _equilibrium_speed(self, N_veh, strategy):
@@ -124,7 +118,7 @@ class Scenario:
         if f(local_params["v0"]) >= 0.0:
             return float(local_params["v0"])
         return brentq(f, 0.0, local_params["v0"])
-    
+
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
         '''Prends 1 seed de veh avec ses 4 voies et run la simulation, update les tableaux'''
 
