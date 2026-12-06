@@ -170,7 +170,7 @@ class Scenario:
 
         #_____CACHE_CHECK_&_LOAD_____
         os.makedirs("cache", exist_ok=True)
-        cache_file = f"cache/{self.scenario.name}_lanes{self.n_lanes}_seeds{len(self.seeds)}_{strategy.name}.pkl"
+        cache_file = f"cache/{self.scenario.name}_lanes{self.n_lanes}_seeds{len(self.seeds)}_{strategy.name}_rt{self.params['rt']}.pkl"
         if not force_recompute and os.path.exists(cache_file): #Chargement instantané si déjà calculé
             with open(cache_file, "rb") as f:
                 self.results = pickle.load(f)
