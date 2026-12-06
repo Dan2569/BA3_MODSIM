@@ -6,6 +6,7 @@
 \documentclass[11pt, a4paper]{article}
 
 \usepackage{ulb-template}
+\usepackage{subcaption}
 
 \usepackage[backend=biber, style=alphabetic]{biblatex}
 \addbibresource{bibliography.bib}
@@ -83,8 +84,42 @@ Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}
 Présentation des résultats des simulations (figures, tableaux).
 
 \subsection{Stabilité face à une perturbation (Scénario S1)}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S1_E_single_lane}
+    \label{fig:s1_E}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane}
+    \label{fig:s1_v0}
+  \end{subfigure}
+  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
+  \label{fig:s1_single_lane}
+\end{figure}
+
 \subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
 \subsection{Réponse au freinage d'urgence (Scénario S3)}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S3_E_single_lane}
+    \label{fig:s1_E}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane}
+    \label{fig:s1_v0}
+  \end{subfigure}
+  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
+  \label{fig:s1_single_lane}
+\end{figure}
 
 \section{Discussion}\label{sec:discussion}
 
