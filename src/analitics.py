@@ -1,9 +1,150 @@
+import circuit_template as cp
+from scenario import Scenario, ScenarioType
+import matplotlib.pyplot as plt
+import numpy as np
+import os
 import pandas as pd
-import scenario as sc
 
+# --- CONFIGURATION VISUELLE GLOBALE ---
+STRATEGIES = [
+    cp.Strategy.dampStopNGo,
+    cp.Strategy.minBreaks,
+    cp.Strategy.maxVelocity,
+]
+
+LABELS = {
+    cp.Strategy.dampStopNGo: "dampStopNGo",
+    cp.Strategy.minBreaks:   "minBreaks",
+    cp.Strategy.maxVelocity: "maxVelocity",
+}
+
+STYLES = {
+    cp.Strategy.dampStopNGo: ("-",  2.0),
+    cp.Strategy.minBreaks:   ("--", 2.0),
+    cp.Strategy.maxVelocity: (":",  2.3),
+}
+
+
+
+#____GRAPHIQUES S1____
+def plot_s1_E(sc, results_by_strat):
+    sc1 = sc
+    t1 = np.arange(0.0, sc1.t_end + sc1.dt, sc1.dt)
+    N_s1 = sc1.N
+
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+
+
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        res = results_by_strat[strat]
+        # E(t) moyen + IC 95%
+        mean_E, err_E = res[N_s1]["E_t"]
+        ax.plot(t1, mean_E[0], ls=ls, lw=lw, label=LABELS[strat])
+        ax.fill_between(t1, mean_E[0] - err_E[0], mean_E[0] + err_E[0], alpha=0.18)
+
+    ax.set_xlim(0, 60)
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("E(t)")
+    ax.set_title(f"Évolution de la distance à l'équilibre E(t) par rapport au temps")
+    ax.legend()
+    ax.grid(True)
+    plt.tight_layout()
+    os.makedirs("../report/figures", exist_ok=True)
+    plt.savefig("../report/figures/S1_E_single_lane.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
+
+def plot_s1_v0(sc, results_by_strat):
+    sc1 = sc
+    t1 = np.arange(0.0, sc1.t_end + sc1.dt, sc1.dt)
+    N_s1 = sc1.N
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        key = (strat, N_s1)
+        if key not in sc1.v_hist:
+            _, _, spd0, _, _, _ = sc1._run_single_seed(sc1.veh[N_s1][0], t1, N_s1, strat)
+            v = spd0[0]
+        else:
+            v = sc1.v_hist[key][0]
+        ax.plot(t1, v[:, 0], ls=ls, lw=lw, label=LABELS[strat])
+
+    ax.axvline(sc1.t_w, color="k", ls="-.", lw=1.2, label="$t_w$ (début mesure)")
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("v [m/s]")
+    ax.set_title("Évolution de la vitesse par rapport au temps")
+    ax.legend()
+    ax.grid(True)
+    plt.tight_layout()
+    os.makedirs("../report/figures", exist_ok=True)
+    plt.savefig("../report/figures/S1_v0_single_lane.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
+
+
+def plot_s3_E(sc, results_by_strat):
+    N_s3 = sc.N
+    sc3 = sc
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    t3 = np.arange(0.0, sc3.t_end + sc3.dt, sc3.dt)
+
+
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        res = results_by_strat[strat]
+        # E(t) moyen + IC 95%
+        mean_E, err_E = res[N_s3]["E_t"]
+        ax.plot(t3, mean_E[0], ls=ls, lw=lw, label=LABELS[strat])
+        ax.fill_between(t3, mean_E[0] - err_E[0], mean_E[0] + err_E[0], alpha=0.18)
+
+    ax.axvspan(200, 203, color="gray", alpha=0.25, label="Freinage forcé (3 s)")
+    ax.set_xlim(190, 350)
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("E(t)")
+    ax.set_title(f"Évolution de la distance à l'équilibre E(t) par rapport au temps après freinage")
+    ax.legend()
+    ax.grid(True)
+
+    plt.tight_layout()
+    plt.savefig("../report/figures/S3_E_single_lane.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
+
+def plot_s3_v0(sc, results_by_strat):
+    N_s3 = sc.N
+    sc3 = sc
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    t3 = np.arange(0.0, sc3.t_end + sc3.dt, sc3.dt)
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        res = results_by_strat[strat]
+
+        # Vitesse du véhicule 0 (celui qui freine d'urgence à t = 200 s)
+        key = (strat, N_s3)
+        if key not in sc3.v_hist:
+            _, _, spd0, _, _, _ = sc3._run_single_seed(sc3.veh[N_s3][0], t3, N_s3, strat)
+            v = spd0[0]
+        else:
+            v = sc3.v_hist[key][0]
+        ax.plot(t3, v[:, 0], ls=ls, lw=lw, label=LABELS[strat])
+    ax.axvline(sc3.t_w, color="k", ls="-.", lw=1.2, label="$t_w$ (début mesure)")
+    ax.set_xlim(190, 350)
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("v [m/s]")
+    ax.set_title("Évolution de la vitesse du véhicule 0 par rapport au temps (freineur)")
+    ax.legend()
+    ax.grid(True)
+
+    plt.tight_layout()
+    plt.savefig("../report/figures/S3_v0_single_lane.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
+
+
+#_____todo_____
 
 def plot_S2(res, lane, strategy):
-    for label, value in
     pass
 
 def plot_ci(res, lane_count):
@@ -13,4 +154,10 @@ def pareto_front(res, lane_count):
     pass
 
 def comparison_table(res, lane_count, scenarios):
+    pass
+
+
+# --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
+def run_report(scenario_type, single_lane=True, force_recompute=False):
+    """Orchestre le scénario complet : collecte, affichage du tableau et tracé des figures."""
     pass
