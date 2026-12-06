@@ -35,3 +35,21 @@
     - Front de Pareto [ ]
   - Discussion [ ]
   - Limits [ ]
+
+## Current tasks
+- Stéphane
+  - Implémenter la 3ᵉ stratégie
+  - Trouver les paramètres physiques des 3 stratégies
+  - Justifier les paramètres physiques des 3 stratégies pour le rapport
+  - Calculer v_e pour S3 en fonction de la stratégie
+
+- Daniel
+  - Corriger les bugs restants dans scenario.py / metric.py
+  - Optimiser l'exécution sur 20 seeds
+
+- Pietro
+  - ajouter le temps de réaction dans les stratégies. 
+  - Coder les scripts de graphiques :
+    - courbes S2 + IC
+    - front de Pareto (askip des graphs où l'on doit trouver une zone qui correspond au meilleur compromis qu'on peut avoir)
+    - tableaux qui compare les stratégies S1/S3 (S2 retiré vu qu'il est déjà big mdr)

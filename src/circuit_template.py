@@ -321,12 +321,32 @@ def idm(gap, v, dv, params):
     delta = params["delta"]
 
     s_star = s0 + np.maximum(0, v * T - (v * dv) / (2 * np.sqrt(a_max * b)))
+    gap_safe = np.maximum(gap, 1e-6)
 
-    return a_max * (1 - (v / v0) ** delta - (s_star / gap) ** 2)
+    return a_max * (1 - (v / v0) ** delta - (s_star / gap_safe) ** 2)
 
 def gipps(gap, v, dv, params):
+<<<<<<< HEAD
     """Modèle Gipps (1981)."""
     return np.full_like(v, 9.0, dtype=float)
+=======
+    """Modèle de Gipps (1981)."""
+    v0 = params["v0"]
+    s0 = params["s0"]
+    a = params["a_max"]
+    b = params["b"]
+    b_leader = params["b_leader"]
+    tau = params["tau"]
+
+    v_leader = np.maximum(0.0, v + dv)
+    v_free = v + 2.5 * a * tau * (1 - v / v0) * np.sqrt(0.025 + v / v0)
+
+    radicand = (b * tau) ** 2 + b * (2 * (gap - s0) - v * tau + (v_leader ** 2) / b_leader)
+    v_safe = np.maximum(0.0, -b * tau + np.sqrt(np.maximum(0.0, radicand)))
+
+    v_new = np.minimum(v_free, v_safe)
+    return (v_new - v) / tau
+>>>>>>> simulation_engine
 
 def acceleration(gap, v, dv, params):
     """Point d'entrée unique, appelé par step : aiguille vers la stratégie params["strategy"]."""

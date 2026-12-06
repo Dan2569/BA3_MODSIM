@@ -1,5 +1,3 @@
-from email.policy import default
-
 import scenario as sc
 import sys
 
@@ -15,7 +13,7 @@ def main(*args, **kwrgs):
             scenario = sc.ScenarioType.S2
         case "s3":
             scenario = sc.ScenarioType.S3
-        case _:    raise ValueError(f"Unknown scenario: {arg}")
+        case _:    raise ValueError(f"Unknown scenario: {arg_sc}")
 
     match arg_lane:
         case "1":
