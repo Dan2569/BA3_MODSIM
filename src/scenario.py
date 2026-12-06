@@ -56,7 +56,8 @@ class Scenario:
             case ScenarioType.S1:
                 # Anneau circulaire (L = 230 m), 22 véhicules perturbés de ±1 m, v0 = 0
                 self.circ_stad      = cp.make_circle(230.0)
-                self.veh[22]        = []
+                self.N              = 22
+                self.veh[self.N]    = []
                 for seed in self.seeds:
                     veh             = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform
                     veh["v"][:]     = 0.0
@@ -86,7 +87,7 @@ class Scenario:
                 self.t_w            = 200
                 self.veh[self.N][0]["v"][:] = self.v_equilibre #Il faut encore fix la vitesse à l'equilibre, trouver comment l'avoir
 
-        self.play_scenario()
+        #self.play_scenario()
 
 
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
@@ -167,6 +168,8 @@ class Scenario:
 
     def play_scenario(self, confidence_level=0.95, strategy=cp.Strategy.dampStopNGo,force_recompute=False):
         '''NP for now, probably can do better time complexity (not a dictionary pro) -> hehe fixed ;)'''
+        #_____LOAD-DATA_____
+        self.params["strategy"] = strategy
 
         #_____CACHE_CHECK_&_LOAD_____
         os.makedirs("cache", exist_ok=True)
@@ -176,8 +179,8 @@ class Scenario:
                 self.results = pickle.load(f)
             for N_veh, res in self.results.items():
                 self.E_hist[N_veh] = res["E_t"]
-                print(f"N {N_veh} (chargé depuis le cache)")
-                self.print_results(res)
+                #print(f"N {N_veh} (chargé depuis le cache)")
+                #self.print_results(res)
             return self.results
 
         #_____PARALLEL_SIMULATION_____
@@ -199,8 +202,8 @@ class Scenario:
             #_____COMPUTE_&_DISPLAY_____
             self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
             self.E_hist[N_veh]  = self.results[N_veh]["E_t"]
-            print(f"N {N_veh}")
-            self.print_results(self.results[N_veh])
+            #print(f"N {N_veh}")
+            #self.print_results(self.results[N_veh])
 
         #_____CACHE_SAVE_____
         with open(cache_file, "wb") as f:
@@ -293,6 +296,7 @@ class Scenario:
 
     def print_results(self, data):
         print(f"=== {self.scenario.value} ===")
+        print(f"=== {self.params["strategy"]}  ===")
         #_____MEAN_&_CONFIDENCE_INTERVAL_____
         if self.single_lane:
             print("\n--- Voie unique (Direction +1, Lane 0) ---")

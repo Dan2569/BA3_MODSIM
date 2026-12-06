@@ -326,7 +326,7 @@ def idm(gap, v, dv, params):
 
 def gipps(gap, v, dv, params):
     """Modèle Gipps (1981)."""
-    return None
+    return np.full_like(v, 9.0, dtype=float)
 
 def acceleration(gap, v, dv, params):
     """Point d'entrée unique, appelé par step : aiguille vers la stratégie params["strategy"]."""

@@ -1,0 +1,142 @@
+%% ============================================================
+%% main.tex — Rapport Modsim (ULB)
+%% Compilation : lualatex main.tex && biber main && lualatex main.tex (×2)
+%% ============================================================
+
+\documentclass[11pt, a4paper]{article}
+
+\usepackage{ulb-template}
+\usepackage{subcaption}
+
+\usepackage[backend=biber, style=alphabetic]{biblatex}
+\addbibresource{bibliography.bib}
+
+%% ── Métadonnées (pied de page + PDF) ────────────────────────
+\ulbTitle   {Modélisation et simulation\,: Rapport}
+\ulbUE      {INFOF305}
+\ulbSubject {Modsim}
+
+\hypersetup{
+  pdftitle  = {Modélisation et simulation : Rapport},
+  pdfauthor = {Narcisi, P. ; Badi Budu Chris, S. ; Tshiswaka, D.},
+}
+
+\begin{document}
+
+%% ── Bloc titre (remplace la page de garde) ──────────────────
+\begin{center}
+  {\sffamily\bfseries\LARGE Modélisation et simulation\,: Rapport\par}
+  \vspace{1em}
+  {\large Narcisi, P. \quad Badi Budu Chris, S. \quad Tshiswaka, D.\par}
+  \vspace{0.3em}
+  {\small \today\par}
+\end{center}
+\vspace{0.1em}
+
+%% ── Corps du rapport ────────────────────────────────────────
+\section{Modélisation}\label{sec:modelisation}
+\subsection{Cadre mathématique et numérique}
+Chaque conducteur adapte sa vitesse selon celui qui le précède en arbitrant entre sécurité, confort, débit et stabilité, des objectifs contradictoires étudiés via un modèle microscopique de \emph{car-following}.
+Dans ce modèle, pour $n \in \{1,\dots,N\}$ avec $N$ véhicules de longueur $l$ sur un circuit fermé périodique de longueur $L$, de position $x_n$ et de vitesse $v_n = \dot{x}_n$, on notera :
+\begin{equation}
+  \dot{v}_n = f(s_n, v_n, \Delta v_n), \qquad
+  s_n = x_{n-1} - x_n - l, \qquad
+  \Delta v_n = v_{n-1} - v_n
+\end{equation}
+où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
+
+Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}. 
+\subsection{Stratégies de conduite}
+%TODO : A voir si chaque paramètre varie
+Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+\paragraph{Amortissement (\texttt{dampStopNGo}) :}
+\begin{equation}
+\begin{aligned}
+  s^*_n &= s_0 + v_n T, &\qquad a_{\text{libre}} &= \frac{v_0 - v_n}{T}, \\
+  a_{\text{variation}} &= \frac{s_n - s^*_n}{T^2} + \frac{\Delta v_n}{T}, &\qquad f_{\text{CTH}}(s_n, v_n, \Delta v_n) &= \min\left(a_{\text{libre}}, \, a_{\text{variation}}\right)
+\end{aligned}
+\end{equation}
+où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
+La distance cible $s^*_n$ est linéaire à la vitesse $v_n$, alors que les deux accélérations sont mis en concurrence:
+$a_{\text{libre}}$ ramène le véhicule à la vitesse désirée $v0$ lorsqu'on se trouve en régime libre, tandis que
+$a_{\text{variation}}$ maintient le suivi du leader combinant la distance de la cible ($\frac{s_n - s^*_n}{T^2}$) et le terme d'amortissement($\frac{\Delta v_n}{T}$).
+L'opérateur $\min$ sélectionne la valeur la plus faibles, guarantissant la contrainte de sécurité et la stabilisation vers $v_0$
+
+\paragraph{Freinages doux (\texttt{minBreaks}) :} % À compléter (équation + motivation IDM)
+
+\paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
+
+% TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
+
+\subsection{Protocole et critères d'évaluation}
+Trois scénarios évaluent les stratégies :
+\begin{itemize}[leftmargin=*, itemsep=2pt, topsep=3pt, parsep=0pt]
+  \item \textbf{S1 :} anneau de Sugiyama de longueur $L$ où les positions initiales subissent une perturbation aléatoire de $\pm 1\,\text{m}$ autour de l'équilibre homogène ;
+  \item \textbf{S2 :} balayage en densité où $N$ varie jusqu'à saturation du circuit ;
+  \item \textbf{S3 :} freinage d'urgence du véhicule $0$ à $-b_{\max}$ pendant $3\,\text{s}$ à $t = 200\,\text{s}$ afin d'étudier la propagation de l'onde de freinage.
+\end{itemize}
+%TODO : Voir la fênetre supp pour S3 dans le code
+Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mesure $[300, 600]\,\text{s}$ pour le régime stationnaire (complétée par $[190, 350]\,\text{s}$ sur \textbf{S3} pour analyser les effets transitoires du freinage), moyennée sur 20 graines aléatoires avec un intervalle de confiance à $95\,\%$.
+
+Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la\textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
+
+\section{Résultats}\label{sec:resultats}
+Présentation des résultats des simulations (figures, tableaux).
+
+\subsection{Stabilité face à une perturbation (Scénario S1)}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S1_E_single_lane}
+    \label{fig:s1_E}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane}
+    \label{fig:s1_v0}
+  \end{subfigure}
+  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
+  \label{fig:s1_single_lane}
+\end{figure}
+
+\subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
+\subsection{Réponse au freinage d'urgence (Scénario S3)}
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S3_E_single_lane}
+    \label{fig:s1_E}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane}
+    \label{fig:s1_v0}
+  \end{subfigure}
+  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
+  \label{fig:s1_single_lane}
+\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+
+Interprétation des résultats et mise en perspective.
+
+\section{Limites}\label{sec:limites}
+
+Limites du modèle et de l'étude.
+
+%% ── Bibliographie ───────────────────────────────────────────
+\nocite{*}  % à retirer une fois que vous citez avec \cite{...}
+\printbibliography[heading=bibintoc, title={Bibliographie}]
+
+%% ── Annexes ─────────────────────────────────────────────────
+\appendix
+\section*{Annexes}
+
+Code source, données complémentaires, etc.
+
+\end{document}
