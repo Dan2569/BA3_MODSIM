@@ -44,18 +44,21 @@ class Scenario:
                               "b": 9,                               # décélération de confort (m/s^2)
                               "delta": 4.0,                         # Exposant d'accélération (loi IDM)
                               "t": 0.0,                             # temps de simulation (s)
+                              "rt": 1,
+                              "viewed_gap": 0,
+                              "viewed_v": 0,
                               "direction": +1,
                               "strategy": cp.Strategy.dampStopNGo,
-                              "forced": {}}  
-        
-        #_____SCENARIO_SETUP_____      
+                              "forced": {}}
+
+        #_____SCENARIO_SETUP_____
         match scenario:
             case ScenarioType.S1:
                 # Anneau circulaire (L = 230 m), 22 véhicules perturbés de ±1 m, v0 = 0
                 self.circ_stad      = cp.make_circle(230.0)
-                self.veh[22]        = [] 
+                self.veh[22]        = []
                 for seed in self.seeds:
-                    veh             = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform                        
+                    veh             = cp.place_vehicles(self.circ_stad, 22, "uniform", 0, seed) #J'ai 0 de manière arbitraire, il est pas utilisé dans le cas de uniform
                     veh["v"][:]     = 0.0
                     rng             = np.random.default_rng(seed)
                     veh["s"]        = np.mod(veh["s"] + rng.uniform(-1, 1, size=len(veh["s"])), self.circ_stad.L)
@@ -73,7 +76,7 @@ class Scenario:
                     self.veh[N]  = []
                     for seed in self.seeds:
                         self.veh[N].append(cp.place_vehicles(self.circ_stad, N, "random", min_gap, seed))
-                        
+
             case ScenarioType.S3:
                 # Freinage d'urgence sur stade (N = 40), mesure dès t_w = 200 s
                 self.N              = 40 if self.single_lane else 40//(2*cp.N_LANES)
@@ -88,7 +91,7 @@ class Scenario:
 
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
         '''Prends 1 seed de veh avec ses 4 voies et run la simulation, update les tableaux'''
-        
+
         #_____LANE_MASKS_____
         lanes = []
         if self.single_lane:
@@ -100,14 +103,14 @@ class Scenario:
                 for lane in range(cp.N_LANES):
                     idx = np.flatnonzero((veh["direction"] == direction) & (veh["lane"] == lane))
                     lanes.append(idx)
-        
+
         #_____TABLES_INITIALIZATION_____
         for lane, indices in enumerate(lanes):
             positions[lane, 0]     = veh["s"][indices]
             speeds[lane][0]        = veh["v"][indices]
             accelerations[lane][0] = 0
             gaps[lane][0] = cp.neighbours(veh, self.circ_stad.L)[1][indices]
-        
+
         #_____TIME_INTEGRATION_LOOP_____
         for k, t in enumerate(times[1:],start=1):
             for lane, indices in enumerate(lanes):
@@ -117,12 +120,18 @@ class Scenario:
                     k_start           = round(200.0 / self.dt)
                     k_end             = round(203.0 / self.dt)
                     is_braking        = (lane == 0
-                                        and k_start <= k < k_end)                         
+                                        and k_start <= k < k_end)
                 params["forced"] = {0: -cp.BMAX} if is_braking else {}
 
                 # passed the direction to step, needs to handle the direction in which to step (and add it in argument too)
                 params["t"] = t
                 params["direction"] = veh["direction"][indices[0]]
+
+                vision_mask = round(params["rt"] / self.dt)
+                index_mask = max(k- 1- vision_mask, 0)
+                params["viewed_gap"] = gaps[lane][index_mask]
+                params["viewed_v"] = speeds[lane][index_mask]
+
                 s_new, v_new, infos = cp.step(veh["s"][indices], veh["v"][indices], self.dt, self.circ_stad, params)
                 veh["s"][indices], veh["v"][indices] = s_new, v_new
 
@@ -134,7 +143,7 @@ class Scenario:
                 if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  # fix the impact output in step to match dan version of trajectory + impact avant la résolution de collision
 
         return times, positions, speeds, accelerations, gaps, collisions
-    
+
     #Made by IA
     def _run_single_seed(self, simulation, times, N_veh, strategy):
         """Alloue les tableaux et isole les paramètres pour l'exécution parallèle d'une seed."""
@@ -158,7 +167,7 @@ class Scenario:
 
     def play_scenario(self, confidence_level=0.95, strategy=cp.Strategy.dampStopNGo,force_recompute=False):
         '''NP for now, probably can do better time complexity (not a dictionary pro) -> hehe fixed ;)'''
-        
+
         #_____CACHE_CHECK_&_LOAD_____
         os.makedirs("cache", exist_ok=True)
         cache_file = f"cache/{self.scenario.name}_lanes{self.n_lanes}_seeds{len(self.seeds)}_{strategy.name}.pkl"
@@ -170,7 +179,7 @@ class Scenario:
                 print(f"N {N_veh} (chargé depuis le cache)")
                 self.print_results(res)
             return self.results
-    
+
         #_____PARALLEL_SIMULATION_____
         times = np.arange(0.0, self.t_end + self.dt, self.dt) #need to change this line, but thats how i pass times to the helop function for now
         self.results = dict()
@@ -180,23 +189,23 @@ class Scenario:
                 delayed(self._run_single_seed)(sim, times, N_veh, strategy)
                 for sim in vehs
             )
-                
+
             #_____HISTORY_BACKUP_(1ST_SEED)_____
             _, pos0, spd0, _, gap0, _ = simulations[0]
             self.x_hist[(strategy, N_veh)]   = pos0.astype(np.float32)
             self.v_hist[(strategy, N_veh)]   = spd0.astype(np.float32)
             self.gap_hist[(strategy, N_veh)] = gap0.astype(np.float32)
-            
+
             #_____COMPUTE_&_DISPLAY_____
             self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
             self.E_hist[N_veh]  = self.results[N_veh]["E_t"]
             print(f"N {N_veh}")
             self.print_results(self.results[N_veh])
-            
+
         #_____CACHE_SAVE_____
         with open(cache_file, "wb") as f:
             pickle.dump(self.results, f)
-            
+
         return self.results
 
 
@@ -217,7 +226,7 @@ class Scenario:
         eps_t    = dict()
         for e in self.eps:
             eps_t[e] =  np.full((len(simulations), self.n_lanes), np.nan)
-        
+
 
         #_____BUILD_TRAJECTORIES_____
         trajectories = [
@@ -243,7 +252,7 @@ class Scenario:
                     v_impact[i, j]    = traj.impact_speeds().mean()
                 # convergence time for s3, need find epsilon (dunno)
                 # E_barre/N pour S2, pas sur de comment faire pour celui ci, faire le plotlib dans cette methode i guess (probleme de demain anyway)
-                
+
         #_____AGGREGATE_MEANS_____
         measure             =  {"Q"    : self._mean_metric(Q, confidence_level),
                                     "C"       : self._mean_metric(C, confidence_level),
@@ -253,7 +262,7 @@ class Scenario:
                                     "sat"     : self._mean_metric(sat, confidence_level),
                                     "E_bar"   : self._mean_metric(E_bar, confidence_level),
                                     "E_t"     : self._mean_metric(E_t, confidence_level)}
-            
+
         #_____CONVERGENCE_ANALYSIS_____
         if self.scenario == ScenarioType.S3 or self.scenario == ScenarioType.S1:
             measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
@@ -261,13 +270,13 @@ class Scenario:
                 eps = eps_t[e]
                 conv_rate = np.isfinite(eps).astype(float)
                 eps[np.isinf(eps)] = np.nan
-                measure[f"t_eps_{e}"]    = self._mean_metric(eps, confidence_level) 
+                measure[f"t_eps_{e}"]    = self._mean_metric(eps, confidence_level)
                 measure[f"conv_rate_{e}"] = self._mean_metric(conv_rate, confidence_level)
-                       
+
         return measure
 
 
-    def _mean_metric(self, metric, cl): 
+    def _mean_metric(self, metric, cl):
         #_____MEAN_&_CONFIDENCE_INTERVAL_____
         n    = np.sum(~np.isnan(metric), axis=0)
         with warnings.catch_warnings():

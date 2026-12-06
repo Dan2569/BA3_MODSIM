@@ -141,3 +141,7 @@ dmypy.json
 
 # virtual env
 venv/
+
+# local visualisation tool + rendered animations
+src/visualize.py
+outputs/

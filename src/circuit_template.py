@@ -340,21 +340,23 @@ def acceleration(gap, v, dv, params):
         case _:
             raise ValueError('Strategy unknown')
 
-def integrer_scipy(gap, v, has, lead_safe, dt, params):
+def integrer_scipy(gap, v, has, lead_safe, dt, params, acc):
     """Intègre [distance parcourue, vitesse] des N véhicules sur [0, dt] avec solve_ivp."""
     N = len(v)
     forced = params.get("forced", {})
-
     def xdot(t, x):                                   # x = [distance parcourue (N), vitesse (N)]
         dist, vel = x[:N], x[N:]
-        g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
-        dvel = np.where(has, vel[lead_safe] - vel, 0.0)
-        a = np.array(acceleration(g, vel, dvel, params), dtype=float)
+        if acc is not None:
+            a = np.array(acc, dtype=float).copy()     # décision prise avec la perception retardée
+        else:
+            g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
+            dvel = np.where(has, vel[lead_safe] - vel, 0.0)
+            a = np.array(acceleration(g, vel, dvel, params), dtype=float)
         for i, a_i in forced.items():                 # S3 : accélération imposée
             a[i] = a_i
         a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
-        a = np.where((vel <= 0.0) & (a < 0.0), 0.0, a)      # pas de marche arrière
-        a = np.where((vel >= VLIM) & (a > 0.0), 0.0, a)     # pas au-delà de VLIM
+        a = np.where((vel <= 0.0) & (a < 0.0), 0.0, a)      # pas de marche arrière (vitesse RÉELLE)
+        a = np.where((vel >= VLIM) & (a > 0.0), 0.0, a)     # pas au-delà de VLIM (vitesse RÉELLE)
         return np.concatenate([vel, a])
 
     t_integration = [0.0, dt]
@@ -384,8 +386,15 @@ def step(s, v, dt, circuit, params):
     gap = np.where(has & np.isfinite(gap), np.maximum(gap, 0.0), GAP_LIBRE)
     lead_safe = np.where(has, lead, 0)
 
+    #1.2 Valeurs percue, reaction time
+    g_p  = np.where(has, np.maximum(params["viewed_gap"], 0.0), GAP_LIBRE)
+    v_p  = params["viewed_v"]
+    dv_p = np.where(has, v_p[lead_safe] - v_p, 0.0)
+
     # 2. Accélération, puis saturation dans [-BMAX, AMAX], intégration.
-    dist, v_new = integrer_scipy(gap, v, has, lead_safe, dt, params)
+    # in step
+    acc = acceleration(g_p, v_p, dv_p, params)
+    dist, v_new = integrer_scipy(gap, v, has, lead_safe, dt, params, acc=acc)
     a_eff = (v_new - v) / dt
     sat = a_eff <= -BMAX + 1e-9
 
