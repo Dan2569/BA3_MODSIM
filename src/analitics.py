@@ -46,7 +46,7 @@ def plot_s1_E(sc, results_by_strat):
     ax.set_xlim(0, 60)
     ax.set_xlabel("t [s]")
     ax.set_ylabel("E(t)")
-    ax.set_title(f"Évolution de la distance à l'équilibre E(t) par rapport au temps")
+    ax.set_title("Évolution de la distance à l'équilibre E(t) par rapport au temps")
     ax.legend()
     ax.grid(True)
     plt.tight_layout()
@@ -73,7 +73,7 @@ def plot_s1_v0(sc, results_by_strat):
     ax.axvline(sc1.t_w, color="k", ls="-.", lw=1.2, label="$t_w$ (début mesure)")
     ax.set_xlabel("t [s]")
     ax.set_ylabel("v [m/s]")
-    ax.set_title("Évolution de la vitesse par rapport au temps")
+    ax.set_title("Évolution de la vitesse du véhicule 0 (seed 0) en S1 par rapport au temps")
     ax.legend()
     ax.grid(True)
     plt.tight_layout()
@@ -83,6 +83,30 @@ def plot_s1_v0(sc, results_by_strat):
     plt.close(fig)
 
 
+#____GRAPHIQUE_S2____
+def plot_Q_C_D99_E_on_N(sc, results_by_strat, lane=0):
+    keys = [("Q", "Q [veh/h]"), ("C", "Collisions C"), ("D_99", "D99 [m/s²]"), ("E_bar", "Ē")]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True)
+    for ax, (key, label) in zip(axes.flat, keys):
+        for strat in STRATEGIES:
+            by_N = results_by_strat[strat]
+            Ns   = np.array(sorted(by_N))
+            mean = np.array([by_N[N][key][0][lane] for N in Ns])
+            err  = np.array([by_N[N][key][1][lane] for N in Ns])
+            ls, lw = STYLES[strat]
+            ax.plot(Ns, mean, ls=ls, lw=lw, marker="o", ms=3, label=LABELS[strat])
+            ax.fill_between(Ns, mean - err, mean + err, alpha=0.2)
+        ax.set_ylabel(label); ax.grid(True)
+    for ax in axes[1]: ax.set_xlabel("N (véhicules)")
+    axes[0, 0].legend()
+    fig.tight_layout()
+    os.makedirs("../report/figures", exist_ok=True)
+    fig.savefig("../report/figures/S2_metrics_vs_N.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
+
+
+#____GRAPHIQUES S3____
 def plot_s3_E(sc, results_by_strat):
     N_s3 = sc.N
     sc3 = sc
@@ -102,7 +126,7 @@ def plot_s3_E(sc, results_by_strat):
     ax.set_xlim(190, 350)
     ax.set_xlabel("t [s]")
     ax.set_ylabel("E(t)")
-    ax.set_title(f"Évolution de la distance à l'équilibre E(t) par rapport au temps après freinage")
+    ax.set_title("Évolution de la distance à l'équilibre E(t) par rapport au temps après freinage")
     ax.legend()
     ax.grid(True)
 
@@ -143,12 +167,6 @@ def plot_s3_v0(sc, results_by_strat):
 
 
 #_____todo_____
-
-def plot_S2(res, lane, strategy):
-    pass
-
-def plot_ci(res, lane_count):
-    pass
 
 def pareto_front(res, lane_count):
     pass

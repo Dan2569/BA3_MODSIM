@@ -21,6 +21,7 @@ VEH_WIDTH = 1.9       # largeur d'un véhicule [m]
 
 BMAX, AMAX, VLIM = 9.0, 3.0, 30.0
 GAP_LIBRE = 1e6     # gap fictif quand il n'y a pas de leader
+CONTACT_EPS = 0.1   # [m] gap sous lequel un suiveur est déjà en contact avec son leader (pas de nouvelle collision)
 
 # demi-largeur totale de la route (de l'axe jusqu'au bord extérieur)
 HALF_ROAD = MEDIAN_WIDTH / 2 + N_LANES * LANE_WIDTH
@@ -356,29 +357,26 @@ def acceleration(gap, v, dv, params):
         case _:
             raise ValueError('Strategy unknown')
 
-def integrer_scipy(gap, v, has, lead_safe, dt, params, acc):
+def v_integrer(v, acc, dt, params):
     """Intègre [distance parcourue, vitesse] des N véhicules sur [0, dt] avec solve_ivp."""
-    N = len(v)
     forced = params.get("forced", {})
-    def xdot(t, x):                                   # x = [distance parcourue (N), vitesse (N)]
-        dist, vel = x[:N], x[N:]
-        if acc is not None:
-            a = np.array(acc, dtype=float).copy()     # décision prise avec la perception retardée
-        else:
-            g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
-            dvel = np.where(has, vel[lead_safe] - vel, 0.0)
-            a = np.array(acceleration(g, vel, dvel, params), dtype=float)
-        for i, a_i in forced.items():                 # S3 : accélération imposée
-            a[i] = a_i
-        a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
-        a = np.where((vel <= 0.0) & (a < 0.0), 0.0, a)      # pas de marche arrière (vitesse RÉELLE)
-        a = np.where((vel >= VLIM) & (a > 0.0), 0.0, a)     # pas au-delà de VLIM (vitesse RÉELLE)
-        return np.concatenate([vel, a])
+    a = np.array(acc, dtype=float).copy()
+    for i, a_i in forced.items():                 # S3 : accélération imposée
+        a[i] = a_i
+    a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
+    a = np.where((v <= 0.0) & (a < 0.0), 0.0, a)      # pas de marche arrière (vitesse RÉELLE)
+    a = np.where((v >= VLIM) & (a > 0.0), 0.0, a)     # pas au-delà de VLIM (vitesse RÉELLE)
 
-    t_integration = [0.0, dt]
-    x0 = np.concatenate([np.zeros(N), v])
-    sol = solve_ivp(xdot, t_integration, x0, t_eval=[dt], rtol=1e-3, atol=1e-4)
-    return sol.y[:N, -1], np.clip(sol.y[N:, -1], 0.0, VLIM)
+    t_a = np.ones(len(v)) * dt
+    freine = a < 0
+    t_a[freine] = np.minimum(dt, v[freine] / -a[freine])            # temps pour s'arrêter
+    accel = a > 0
+    t_a[accel] = np.minimum(dt, (VLIM - v[accel]) / a[accel])       # temps pour atteindre VLIM
+
+    v_new = v + a * t_a                                             # v + a·dt
+    dist  = v * t_a + 0.5 * a * t_a**2 + v_new * (dt - t_a)
+    return dist, np.clip(v_new, 0.0, VLIM)
+
 
 def step(s, v, dt, circuit, params):
     """Un pas de temps dt pour UNE file de véhicules (une voie, un sens de circulation).
@@ -410,13 +408,14 @@ def step(s, v, dt, circuit, params):
     # 2. Accélération, puis saturation dans [-BMAX, AMAX], intégration.
     # in step
     acc = acceleration(g_p, v_p, dv_p, params)
-    dist, v_new = integrer_scipy(gap, v, has, lead_safe, dt, params, acc=acc)
+    dist, v_new = v_integrer(v, acc, dt, params)
     a_eff = (v_new - v) / dt
     sat = a_eff <= -BMAX + 1e-9
 
     # 3. Collisions (gap incrémental) et replacement derrière le leader
     impacts = []
-    gap_raw = np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE)
+    nouveau_contact = gap > CONTACT_EPS          # séparé de son leader AU DÉBUT du pas
+    deja_compte     = np.zeros(N, dtype=bool)    # une seule fois par pas (cascade)
     for _ in range(N + 1):
         gap_new = gap + np.where(has, dist[lead_safe], 0.0) - dist
         neg = has & (gap_new < -1e-9)
@@ -425,9 +424,10 @@ def step(s, v, dt, circuit, params):
         todo = neg & ~neg[lead_safe]             # on traite d'abord les leaders (cascade)
         if not todo.any():                       # cas pathologique (anneau entier en collision)
             todo = neg
-        for i in np.flatnonzero(todo):
+        for i in np.flatnonzero(todo & nouveau_contact & ~deja_compte):
             impact = (params.get("t", 0.0), int(i), float(v_new[i] - v_new[lead_safe[i]]))
             impacts.append(impact)
+            deja_compte[i] = True
         dist = np.where(todo, dist + gap_new, dist)   # recule jusqu'à gap = 0
         v_new = np.where(todo, v_new[lead_safe], v_new)   # prend la vitesse du leader
 

@@ -35,34 +35,21 @@ class Scenario:
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
-        self.params        = {"v0": self.v_equilibre,               # vitesse désirée (d'équilibre) (m/s)
-                              "s0": 2.0,                            # distance pare-chocs (m)
+        self.params        = {"v0": 7,                              # vitesse désirée (m/s)
+                              "s0": 2.0,                            # distance pare-chocs minimale (m)
                               "T": 1.5,                             # temps inter-véhiculaire (s)
-                              "a_max": 3,                           # accélération max (m/s^2)
-                              "b": 9,                               # décélération de confort (m/s^2)
-                              "delta": 4.0,                         # Exposant d'accélération (loi IDM)
+                              "a_max": 1.0,                         # accélération max (m/s^2)
+                              "b": 1.5,                             # décélération de confort (m/s^2)
+                              "b_leader": 2.0,                      # décélération supposée du leader (m/s^2, Gipps)
+                              "delta": 4.0,                         # exposant d'accélération (IDM)
+                              "tau": 1.0,                           # pas de décision interne du modèle de Gipps (s) (plutot le reaction time du model)
+                              "rt": 1,                              # temps de réaction / perception retardée (s)
+                              "viewed_gap": 0,                      # gap perçu il y a rt secondes (rempli à chaque pas)
+                              "viewed_v": 0,                        # vitesse perçue il y a rt secondes (rempli à chaque pas)
                               "t": 0.0,                             # temps de simulation (s)
-                              "rt": 1,
-                              "viewed_gap": 0,
-                              "viewed_v": 0,
                               "direction": +1,
                               "strategy": cp.Strategy.dampStopNGo,
                               "forced": {}}
-
-        #_____SCENARIO_SETUP_____
-        self.params        = {"v0": 7,
-                              "s0": 2.0,
-                              "T": 1.5,
-                              "a_max": 1.0,
-                              "b": 1.5,
-                              "b_leader": 2.0,
-                              "delta": 4.0,
-                              "tau": 0.8,
-                              "t": 0.0,
-                              "direction": +1,
-                              "strategy": cp.Strategy.dampStopNGo,
-                              "forced": {}
-                            }
 
         #_____SCENARIO_SETUP_____
         match scenario:
