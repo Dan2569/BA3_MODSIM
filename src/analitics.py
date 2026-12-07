@@ -171,8 +171,65 @@ def plot_s3_v0(sc, results_by_strat):
 def pareto_front(res, lane_count):
     pass
 
-def comparison_table(res, lane_count, scenarios):
-    pass
+measures = [
+    ("Q (débit) [véh/h]", "Q"),
+    ("C (collisions) [-]", "C"),
+    ("V_impact (vitesse d'impact) [m/s]", "V_impact"),
+    ("D_max (décélération maximale) [m/s²]", "D_max"),
+    ("D_99 (décélération 99e centile) [m/s²]", "D_99"),
+    ("sat (taux de saturation) [-]", "sat"),
+    ("E_bar (distance moyenne à l'équilibre) [-]", "E_bar"),
+    ("Min_gap (espacement minimal) [m]", "Min_gap"),
+    ("t_eps_0.1 (temps de convergence, ε = 0.1) [s]", "t_eps_0.1"),
+    ("conv_rate_0.1 (taux de convergence, ε = 0.1) [-]", "conv_rate_0.1"),
+    ("t_eps_0.05 (temps de convergence, ε = 0.05) [s]", "t_eps_0.05"),
+    ("conv_rate_0.05 (taux de convergence, ε = 0.05) [-]", "conv_rate_0.05"),
+    ("t_eps_0.01 (temps de convergence, ε = 0.01) [s]", "t_eps_0.01"),
+    ("conv_rate_0.01 (taux de convergence, ε = 0.01) [-]", "conv_rate_0.01"),
+]
+    
+
+
+def comparison_table(res, lane_count,N):
+    data                    = dict()
+    for strat_name , res in res.items():
+        collection          =  []
+        for _,key in measures:
+            if key not in res[N]:
+                collection.append("-")
+            moy,err         = res[N][key][0][lane_count], res[N][key][1][lane_count]
+            if np.isnan(moy):
+                collection.append("-")
+            else:
+                collection.append(f"{moy:.3f} \u00b1 {err:.3f}")
+                
+            
+        data[strat_name]    = collection
+        
+    df = pd.DataFrame(data)
+    df.index                = [name for name,key in measures]
+    display(
+    df.style
+    .set_caption("Comparaison des stratégies")
+    .set_table_styles([
+        {
+            'selector': 'caption',
+            'props': [
+                ('text-align', 'center'),
+                ('font-size', '16px'),
+                ('font-weight', 'bold')
+            ]
+        },
+        {
+            'selector': 'th',  # 'th.row_heading' pour centrer uniquement l'index
+            'props': [('text-align', 'center')]
+        }
+    ])
+    .set_properties(**{'text-align': 'center'})
+    .background_gradient(cmap="Blues")
+    .format(precision=2)
+)
+        
 
 
 # --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
