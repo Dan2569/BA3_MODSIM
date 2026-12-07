@@ -146,3 +146,4 @@ venv/
 # local visualisation tool + rendered animations
 src/visualize.py
 outputs/
+report/main.bbl-SAVE-ERROR

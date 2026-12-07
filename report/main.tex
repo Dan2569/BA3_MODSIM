@@ -56,6 +56,29 @@ Chaque stratégie de conduite est déterministe et dépend uniquement du leader 
   a_{\text{variation}} &= \frac{s_n - s^*_n}{T^2} + \frac{\Delta v_n}{T}, &\qquad f_{\text{CTH}}(s_n, v_n, \Delta v_n) &= \min\left(a_{\text{libre}}, \, a_{\text{variation}}\right)
 \end{aligned}
 \end{equation}
+\begin{table}[htbp]
+\centering
+\caption{Paramètres du modèle CTH linéaire}
+\label{tab:parametres_cth}
+\begin{tabular}{|c|l|p{8cm}|c|c|}
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+$v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
+\hline
+$s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader, mesurée pare-chocs à pare-chocs. & 2,0 & m \\
+\hline
+$T$ & Temps inter-véhiculaire & Temps de suivi souhaité, utilisé pour déterminer la distance désirée en fonction de la vitesse. & 1,5 & s \\
+\hline
+$s_n^*$ & Distance désirée & Distance que le véhicule souhaite maintenir par rapport au véhicule précédent :
+$s_n^*=s_0+v_nT$. & -- & m \\
+\hline
+$a_{\text{libre}}$ & Accélération libre & Accélération liée à l'écart entre la vitesse actuelle et la vitesse désirée. & -- & m/s$^2$ \\
+\hline
+$a_{\text{variation}}$ & Accélération de suivi & Accélération liée à l'écart entre la distance réelle et la distance désirée, ainsi qu'à la vitesse relative. & -- & m/s$^2$ \\
+\hline
+\end{tabular}
+\end{table}
 où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
 La distance cible $s^*_n$ est linéaire à la vitesse $v_n$, alors que les deux accélérations sont mis en concurrence:
 $a_{\text{libre}}$ ramène le véhicule à la vitesse désirée $v0$ lorsqu'on se trouve en régime libre, tandis que
@@ -63,8 +86,92 @@ $a_{\text{variation}}$ maintient le suivi du leader combinant la distance de la 
 L'opérateur $\min$ sélectionne la valeur la plus faibles, guarantissant la contrainte de sécurité et la stabilisation vers $v_0$
 
 \paragraph{Freinages doux (\texttt{minBreaks}) :} % À compléter (équation + motivation IDM)
+\begin{equation}
+\begin{aligned}
+  s_n^* &= s_0 + \max\left(0,\;v_n T + \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \\
+  f_{\text{IDM}}(s_n,v_n,\Delta v_n)
+  &= a_{\max}\left[
+  1-\left(\frac{v_n}{v_0}\right)^\delta
+  -\left(\frac{s_n^*}{s_n}\right)^2
+  \right]
+\end{aligned}
+\end{equation}
+
+\begin{table}[htbp]
+\centering
+\caption{Paramètres du modèle Intelligent Driver Model (IDM)}
+\label{tab:parametres_idm}
+\begin{tabular}{|c|l|p{7cm}|c|c|}
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+$v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
+\hline
+$s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader. & 2,0 & m \\
+\hline
+$T$ & Temps inter-véhiculaire & Temps de suivi souhaité, utilisé dans le calcul de la distance désirée. & 1,5 & s \\
+\hline
+$a_{\max}$ & Accélération maximale & Accélération maximale que le véhicule peut atteindre dans le modèle. & 1,0 & m/s$^2$ \\
+\hline
+$b$ & Décélération de confort & Intensité de décélération souhaitée lors d'un freinage confortable. & 1,5 & m/s$^2$ \\
+\hline
+$\delta$ & Exposant d'accélération & Paramètre contrôlant la diminution de l'accélération lorsque la vitesse approche de la vitesse désirée. & 4,0 & -- \\
+\hline
+$s_n^*$ & Distance désirée & Distance de sécurité souhaitée, calculée en fonction de la vitesse du suiveur et de la vitesse relative. & -- & m \\
+\hline
+$s_{\text{safe}}$ & Distance minimale numérique & Valeur minimale utilisée pour éviter une division par zéro dans le calcul de l'accélération. & $10^{-6}$ & m \\
+\hline
+\end{tabular}
+\end{table}
+
 
 \paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
+\begin{equation}
+\begin{aligned}
+  v_{n-1} &= \max(0,v_n-\Delta v_n), \\[4pt]
+  v_{n,\text{libre}} &= v_n + 2.5a_{\max}\tau
+  \left(1-\frac{v_n}{v_0}\right)
+  \sqrt{0.025+\frac{v_n}{v_0}}, \\[4pt]
+  v_{n,\text{sûre}} &= -b\tau +
+  \sqrt{(b\tau)^2+b\left[
+  2(s_n-s_0)-v_n\tau+
+  \frac{v_{n-1}^2}{b_{\text{leader}}}
+  \right]}, \\[4pt]
+  v_n(t+\tau) &= \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\[4pt]
+  f_{\text{Gipps}}(s_n,v_n,\Delta v_n)
+  &= \frac{v_n(t+\tau)-v_n(t)}{\tau}
+\end{aligned}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Paramètres du modèle de Gipps}
+\label{tab:parametres_gipps}
+\begin{tabular}{|c|l|p{7cm}|c|c|}
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+$v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
+\hline
+$s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader. & 2,0 & m \\
+\hline
+$a_{\max}$ & Accélération maximale & Accélération maximale utilisée dans le calcul de la vitesse libre. & 1,0 & m/s$^2$ \\
+\hline
+$b$ & Décélération du suiveur & Décélération supposée du véhicule suiveur dans le calcul de la vitesse de sécurité. & 1,5 & m/s$^2$ \\
+\hline
+$b_{\text{leader}}$ & Décélération du leader & Décélération supposée du véhicule précédent dans le calcul de la vitesse de sécurité. & 2,0 & m/s$^2$ \\
+\hline
+$\tau$ & Temps de réaction du modèle & Intervalle de décision interne utilisé pour calculer la vitesse future du véhicule. & 1,0 & s \\
+\hline
+$v_{n,\text{libre}}$ & Vitesse libre & Vitesse que le véhicule pourrait atteindre sans contrainte liée au véhicule précédent. & -- & m/s \\
+\hline
+$v_{n,\text{sûre}}$ & Vitesse sûre & Vitesse maximale permettant de respecter la contrainte de sécurité vis-à-vis du véhicule précédent. & -- & m/s \\
+\hline
+$v_n(t+\tau)$ & Vitesse future & Vitesse calculée par le modèle après l'intervalle de décision $\tau$. & -- & m/s \\
+\hline
+\end{tabular}
+\end{table}
+
 
 % TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
 
@@ -89,13 +196,13 @@ Présentation des résultats des simulations (figures, tableaux).
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S1_E_single_lane}
+    \includegraphics[width=\linewidth]{figures/S1_E_single_lane.png}
     \label{fig:s1_E}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane}
+    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane.png}
     \label{fig:s1_v0}
   \end{subfigure}
   \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
@@ -108,13 +215,13 @@ Présentation des résultats des simulations (figures, tableaux).
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_E_single_lane}
+    \includegraphics[width=\linewidth]{figures/S3_E_single_lane.png}
     \label{fig:s1_E}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane}
+    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane.png}
     \label{fig:s1_v0}
   \end{subfigure}
   \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
