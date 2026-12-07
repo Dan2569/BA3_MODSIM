@@ -19,7 +19,7 @@ class ScenarioType(Enum):
     S3 = "Freinage d'urgence"
 
 class Scenario:
-    def __init__(self, scenario=ScenarioType.S1, single_lane=True,eps=(0.1, 0.05, 0.01), fast=False, rt=0):
+    def __init__(self, scenario=ScenarioType.S1, single_lane=True, fast=False, rt=0, eps=(0.1, 0.05, 0.01)):
         #_____ATTRIBUTES_&_PARAMS_____
         self.eps           = eps
         self.single_lane   = single_lane
