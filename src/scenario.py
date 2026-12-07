@@ -262,8 +262,8 @@ class Scenario:
             for j, traj in enumerate(row):
                 Q[i, j]           = traj.flow_Q(self.t_w, self.t_end)
                 C[i, j]           = traj.collision_count()
-                D_max[i, j]       = traj.max_deceleration(self.t_w, self.t_end)
-                D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end)
+                D_max[i, j]       = traj.max_deceleration(self.t_w, self.t_end,0) if self.scenario == ScenarioType.S3 else traj.max_deceleration(self.t_w, self.t_end)
+                D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end,0) if self.scenario == ScenarioType.S3 else traj.max_deceleration(self.t_w, self.t_end)
                 sat[i, j]         = traj.saturation_fraction(self.t_w, self.t_end)
                 E_t[i, j]         = traj.equilibrium_distance()
                 E_bar[i, j]       = traj.mean_equilibrium_distance(self.t_w, self.t_end)
