@@ -377,6 +377,27 @@ def v_integrer(v, acc, dt, params):
     dist  = v * t_a + 0.5 * a * t_a**2 + v_new * (dt - t_a)
     return dist, np.clip(v_new, 0.0, VLIM)
 
+def integrer_scipy(gap, v, has, lead_safe, dt, params):
+    """Intègre [distance parcourue, vitesse] des N véhicules sur [0, dt] avec solve_ivp."""
+    N = len(v)
+    forced = params.get("forced", {})
+
+    def xdot(t, x):                                   # x = [distance parcourue (N), vitesse (N)]
+        dist, vel = x[:N], x[N:]
+        g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
+        dvel = np.where(has, vel[lead_safe] - vel, 0.0)
+        a = np.array(acceleration(g, vel, dvel, params), dtype=float)
+        for i, a_i in forced.items():                 # S3 : accélération imposée
+            a[i] = a_i
+        a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
+        a = np.where((vel <= 0.0) & (a < 0.0), 0.0, a)      # pas de marche arrière
+        a = np.where((vel >= VLIM) & (a > 0.0), 0.0, a)     # pas au-delà de VLIM
+        return np.concatenate([vel, a])
+    t_integration = [0.0, dt]
+    x0 = np.concatenate([np.zeros(N), v])
+    sol = solve_ivp(xdot, t_integration, x0, t_eval=[dt], rtol=1e-3, atol=1e-4)
+    return sol.y[:N, -1], np.clip(sol.y[N:, -1], 0.0, VLIM)
+
 
 def step(s, v, dt, circuit, params):
     """Un pas de temps dt pour UNE file de véhicules (une voie, un sens de circulation).
@@ -408,7 +429,12 @@ def step(s, v, dt, circuit, params):
     # 2. Accélération, puis saturation dans [-BMAX, AMAX], intégration.
     # in step
     acc = acceleration(g_p, v_p, dv_p, params)
-    dist, v_new = v_integrer(v, acc, dt, params)
+    if params["fast"] == True: dist, v_new = v_integrer(v, acc, dt, params)
+    else:
+        dist, v_new = integrer_scipy(gap, v, has, lead_safe, dt, params)
+        a_eff = (v_new - v) / dt
+        sat = a_eff <= -BMAX + 1e-9
+
     a_eff = (v_new - v) / dt
     sat = a_eff <= -BMAX + 1e-9
 
