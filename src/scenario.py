@@ -19,7 +19,7 @@ class ScenarioType(Enum):
     S3 = "Freinage d'urgence"
 
 class Scenario:
-    def __init__(self, scenario=ScenarioType.S1, single_lane=True,eps=(0.1, 0.05, 0.01)):
+    def __init__(self, scenario=ScenarioType.S1, single_lane=True, fast=False, rt=0, eps=(0.1, 0.05, 0.01)):
         #_____ATTRIBUTES_&_PARAMS_____
         self.eps           = eps
         self.single_lane   = single_lane
@@ -43,13 +43,14 @@ class Scenario:
                               "b_leader": 2.0,                      # décélération supposée du leader (m/s^2, Gipps)
                               "delta": 4.0,                         # exposant d'accélération (IDM)
                               "tau": 1.0,                           # pas de décision interne du modèle de Gipps (s) (plutot le reaction time du model)
-                              "rt": 1,                              # temps de réaction / perception retardée (s)
+                              "rt": rt,                              # temps de réaction / perception retardée (s)
                               "viewed_gap": 0,                      # gap perçu il y a rt secondes (rempli à chaque pas)
                               "viewed_v": 0,                        # vitesse perçue il y a rt secondes (rempli à chaque pas)
                               "t": 0.0,                             # temps de simulation (s)
                               "direction": +1,
                               "strategy": cp.Strategy.dampStopNGo,
-                              "forced": {}}
+                              "forced": {},
+                              "fast": fast}
 
         #_____SCENARIO_SETUP_____
         match scenario:

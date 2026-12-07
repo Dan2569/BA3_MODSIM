@@ -84,7 +84,7 @@ def plot_s1_v0(sc, results_by_strat):
 
 
 #____GRAPHIQUE_S2____
-def plot_Q_C_D99_E_on_N(sc, results_by_strat, lane=0):
+def plot_Q_C_D99_E_on_N(results_by_strat, lane=0):
     keys = [("Q", "Q [veh/h]"), ("C", "Collisions C"), ("D_99", "D99 [m/s²]"), ("E_bar", "Ē")]
     fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True)
     for ax, (key, label) in zip(axes.flat, keys):
