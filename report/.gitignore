@@ -11,3 +11,4 @@
 *.fdb_latexmk
 *.synctex.gz
 figures/*
+*.bbl-SAVE-ERROR

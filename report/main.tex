@@ -7,7 +7,11 @@
 
 \usepackage{ulb-template}
 \usepackage{subcaption}
+\usepackage{bookmark}
+\usepackage{float}
+\usepackage{longtable}
 
+\usepackage{csquotes}
 \usepackage[backend=biber, style=alphabetic]{biblatex}
 \addbibresource{bibliography.bib}
 
@@ -18,7 +22,7 @@
 
 \hypersetup{
   pdftitle  = {Modélisation et simulation : Rapport},
-  pdfauthor = {Narcisi, P. ; Badi Budu Chris, S. ; Tshiswaka, D.},
+  pdfauthor = {Narcisi, P. ; Badi Budu, C. ; Tshiswaka, D.},
 }
 
 \begin{document}
@@ -45,27 +49,148 @@ Dans ce modèle, pour $n \in \{1,\dots,N\}$ avec $N$ véhicules de longueur $l$ 
 \end{equation}
 où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
 
-Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}. 
+Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}.
+
 \subsection{Stratégies de conduite}
 %TODO : A voir si chaque paramètre varie
 Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres communs à au moins deux stratégies}\label{tab:parametres_communs} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_communs}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
+$v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
+\hline
+$s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader, mesurée pare-chocs à pare-chocs. & 2,0 & m \\
+\hline
+$T$ & Temps inter-véhiculaire & Temps de suivi souhaité pour la distance désirée (non utilisé dans \texttt{maxVelocity}). & 1,5 & s \\
+\hline
+$s_n^*$ & Distance désirée & Distance de sécurité souhaitée vis-à-vis du leader (non utilisé dans \texttt{maxVelocity}). & -- & m \\
+\hline
+$a_{\max}$ & Accélération maximale & Accélération maximale du modèle (non utilisé dans \texttt{dampStopNGo}). & 1,0 & m/s$^2$ \\
+\hline
+$b$ & Décélération & Décélération de confort (IDM) ou supposée du suiveur (Gipps) ; non utilisé dans \texttt{dampStopNGo}. & 1,5 & m/s$^2$ \\
+\hline
+\end{longtable}
+
 \paragraph{Amortissement (\texttt{dampStopNGo}) :}
+Dans l'objectif de réduire les oscillations de vitesse, le modèle CTH linéaire (\emph{Constant Time Headway}) calcule l'accélération du véhicule $n$ comme le minimum entre l'accélération libre et l'accélération de suivi :
+
 \begin{equation}
 \begin{aligned}
   s^*_n &= s_0 + v_n T, &\qquad a_{\text{libre}} &= \frac{v_0 - v_n}{T}, \\
   a_{\text{variation}} &= \frac{s_n - s^*_n}{T^2} + \frac{\Delta v_n}{T}, &\qquad f_{\text{CTH}}(s_n, v_n, \Delta v_n) &= \min\left(a_{\text{libre}}, \, a_{\text{variation}}\right)
 \end{aligned}
 \end{equation}
-où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
-La distance cible $s^*_n$ est linéaire à la vitesse $v_n$, alors que les deux accélérations sont mis en concurrence:
-$a_{\text{libre}}$ ramène le véhicule à la vitesse désirée $v0$ lorsqu'on se trouve en régime libre, tandis que
-$a_{\text{variation}}$ maintient le suivi du leader combinant la distance de la cible ($\frac{s_n - s^*_n}{T^2}$) et le terme d'amortissement($\frac{\Delta v_n}{T}$).
-L'opérateur $\min$ sélectionne la valeur la plus faibles, guarantissant la contrainte de sécurité et la stabilisation vers $v_0$
 
-\paragraph{Freinages doux (\texttt{minBreaks}) :} % À compléter (équation + motivation IDM)
+Ce modèle est intéressant pour amortir les oscillations grâce à sa loi linéaire simple, mais il ne garantit pas l'absence de collision en cas de freinage brutal du leader.
+
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres spécifiques au modèle CTH linéaire}\label{tab:parametres_cth} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_cth}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
+$a_{\text{libre}}$ & Accélération libre & Accélération liée à l'écart entre la vitesse actuelle et la vitesse désirée. & -- & m/s$^2$ \\
+\hline
+$a_{\text{variation}}$ & Accélération de suivi & Accélération liée à l'écart entre la distance réelle et la distance désirée, ainsi qu'à la vitesse relative. & -- & m/s$^2$ \\
+\hline
+\end{longtable}
+
+\paragraph{Freinages doux (\texttt{minBreaks}) :}
+Pour privilégier des freinages doux et éviter les collisions, le modèle IDM (\emph{Intelligent Driver Model}) calcule l'accélération du véhicule $n$ en fonction de la distance désirée $s_n^*$, qui prend en compte la vitesse actuelle et la vitesse relative au leader :
+
+\begin{equation}
+  s_n^* = s_0 + \max\left(0,\;v_n T + \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \qquad
+  f_{\text{IDM}}(s_n,v_n,\Delta v_n) = a_{\max}\left[1-\left(\frac{v_n}{v_0}\right)^\delta -\left(\frac{s_n^*}{s_n}\right)^2\right]
+\end{equation}
+
+Ce modèle est intéressant pour ses freinages doux et l'absence de collision, grâce au terme $(s_n^*/s_n)^2$, mais il est plus délicat à calibrer à cause de ses nombreux paramètres.
+
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres spécifiques au modèle IDM}\label{tab:parametres_idm} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_idm}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
+$\delta$ & Exposant d'accélération & Paramètre contrôlant la diminution de l'accélération lorsque la vitesse approche de la vitesse désirée. & 4,0 & -- \\
+\hline
+$s_{\text{safe}}$ & Distance minimale numérique & Valeur minimale utilisée pour éviter une division par zéro dans le calcul de l'accélération. & $10^{-6}$ & m \\
+\hline
+\end{longtable}
 
 \paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
+Enfin, le modèle de Gipps calcule la vitesse future du véhicule $n$ en fonction de la vitesse actuelle, de la distance au leader et de la vitesse relative, en prenant en compte les contraintes de sécurité et de confort :
+\begin{equation}
+\begin{aligned}
+  v_{n-1} &= \max(0,v_n-\Delta v_n), \qquad v_n(t+\tau) = \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\
+  v_{n,\text{libre}} &= v_n + 2{,}5\,a_{\max}\tau \left(1-\frac{v_n}{v_0}\right)\sqrt{0{,}025+\frac{v_n}{v_0}}, \\
+  v_{n,\text{sûre}} &= -b\tau + \sqrt{(b\tau)^2+b\left[2(s_n-s_0)-v_n\tau+\frac{v_{n-1}^2}{b_{\text{leader}}}\right]}, \\
+  f_{\text{Gipps}}(s_n,v_n,\Delta v_n) &= \frac{v_n(t+\tau)-v_n(t)}{\tau}
+\end{aligned}
+\end{equation}
 
+Ce modèle est intéressant pour son débit élevé, car le suiveur se cale sur la distance de sécurité minimale, mais il est sensible au choix du temps de réaction $\tau$.
+
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres spécifiques au modèle de Gipps}\label{tab:parametres_gipps} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_gipps}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
+$b_{\text{leader}}$ & Décélération du leader & Décélération supposée du véhicule précédent dans le calcul de la vitesse de sécurité. & 2,0 & m/s$^2$ \\
+\hline
+$\tau$ & Temps de réaction du modèle & Intervalle de décision interne utilisé pour calculer la vitesse future du véhicule. & 1,0 & s \\
+\hline
+$v_{n,\text{libre}}$ & Vitesse libre & Vitesse que le véhicule pourrait atteindre sans contrainte liée au véhicule précédent. & -- & m/s \\
+\hline
+$v_{n,\text{sûre}}$ & Vitesse sûre & Vitesse maximale permettant de respecter la contrainte de sécurité vis-à-vis du véhicule précédent. & -- & m/s \\
+\hline
+$v_n(t+\tau)$ & Vitesse future & Vitesse calculée par le modèle après l'intervalle de décision $\tau$. & -- & m/s \\
+\hline
+\end{longtable}
 % TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
 
 \subsection{Protocole et critères d'évaluation}
@@ -78,9 +203,7 @@ Trois scénarios évaluent les stratégies :
 %TODO : Voir la fênetre supp pour S3 dans le code
 Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mesure $[300, 600]\,\text{s}$ pour le régime stationnaire (complétée par $[190, 350]\,\text{s}$ sur \textbf{S3} pour analyser les effets transitoires du freinage), moyennée sur 20 graines aléatoires avec un intervalle de confiance à $95\,\%$.
 
-Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la\textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
-
-\section{Résultats}\label{sec:resultats}
+Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.\section{Résultats}\label{sec:resultats}
 Présentation des résultats des simulations (figures, tableaux).
 
 \subsection{Stabilité face à une perturbation (Scénario S1)}
@@ -89,13 +212,13 @@ Présentation des résultats des simulations (figures, tableaux).
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S1_E_single_lane}
+    \includegraphics[width=\linewidth]{figures/S1_E_single_lane.png}
     \label{fig:s1_E}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane}
+    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane.png}
     \label{fig:s1_v0}
   \end{subfigure}
   \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
@@ -108,17 +231,15 @@ Présentation des résultats des simulations (figures, tableaux).
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_E_single_lane}
-    \label{fig:s1_E}
+    \includegraphics[width=\linewidth]{figures/S3_E_single_lane.png}
+    \label{fig:s3_E}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane}
-    \label{fig:s1_v0}
+    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane.png}
+    \label{fig:s3_v0}
   \end{subfigure}
-  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
-  \label{fig:s1_single_lane}
 \end{figure}
 
 \section{Discussion}\label{sec:discussion}
