@@ -30,32 +30,37 @@ class Scenario:
         self.veh           = dict()
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
-        self.seeds         = list(range(20)) #TODO: Remettre à 20 une fois les tests validés
+        self.seeds         = list(range(20)) 
         self.v_equilibre   = cp.VLIM
         self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
-        self.params        = {"v0": 7,                              # vitesse désirée (m/s)
-                              "s0": 2.0,                            # distance pare-chocs minimale (m)
-                              "T": 1.5,                             # temps inter-véhiculaire (s)
-                              "a_max": 1.0,                         # accélération max (m/s^2)
-                              "b": 1.5,                             # décélération de confort (m/s^2)
-                              "b_leader": 2.0,                      # décélération supposée du leader (m/s^2, Gipps)
-                              "delta": 4.0,                         # exposant d'accélération (IDM)
-                              "tau": 1.0,                           # pas de décision interne du modèle de Gipps (s) (plutot le reaction time du model)
-                              "rt": rt,                              # temps de réaction / perception retardée (s)
-                              "viewed_gap": 0,                      # gap perçu il y a rt secondes (rempli à chaque pas)
-                              "viewed_v": 0,                        # vitesse perçue il y a rt secondes (rempli à chaque pas)
-                              "t": 0.0,                             # temps de simulation (s)
-                              "direction": +1,
-                              "strategy": cp.Strategy.dampStopNGo,
-                              "forced": {},
-                              "fast": fast}
+        self.params = {
+            # --- Physical parameters of the driving models ---
+            "v0": 7,                                # desired speed [m/s]
+            "s0": 2.0,                              # minimum bumper-to-bumper standstill gap [m]
+            "T": 1.5,                               # safe time headway [s] (CTH & IDM)
+            "a_max": 1.0,                           # maximum comfortable acceleration [m/s²]
+            "b": 1.5,                               # comfortable deceleration [m/s²]
+            "b_leader": 2.0,                        # assumed maximum leader deceleration [m/s²] (Gipps)
+            "delta": 4.0,                           # free-flow acceleration exponent (IDM)
+            "tau": 1.0,                             # internal reaction time of Gipps' model [s]
+            "rt": rt,                               # global driver perception delay [s]
+
+            # --- Simulation state variables and control flags ---
+            "viewed_gap": 0,                        # perceived gap at t - rt [m] (updated at each step)
+            "viewed_v": 0,                          # perceived speed at t - rt [m/s] (updated at each step)
+            "t": 0.0,                               # current simulation time [s]
+            "direction": +1,                        # traffic direction (+1: forward, -1: opposite)
+            "strategy": cp.Strategy.dampStopNGo,    # active driving strategy (CTH, IDM, or Gipps)
+            "forced": {},                           # forced accelerations {veh_id: acc} (S3 braking)
+            "fast": fast,                           # True: fast analytical integrator; False: solve_ivp
+        }
 
         #_____SCENARIO_SETUP_____
         match scenario:
             case ScenarioType.S1:
-                # Anneau circulaire (L = 230 m), 22 véhicules perturbés de ±1 m, v0 = 0
+                 # Circular loop (L = 230 m), 22 vehicles offset by ±1 m, v0 = 0
                 self.circ_stad      = cp.make_circle(230.0)
                 self.N              = 22
                 self.veh[self.N]    = []
@@ -67,7 +72,7 @@ class Scenario:
                     self.veh[22].append(veh)
 
             case ScenarioType.S2:
-                # Balayage en densité sur stade, placement aléatoire de N = 10 à n_max
+                # Density sweep by stage, random placement of N = 10 to n_max
                 min_gap          = 2.0
                 self.circ_stad   = cp.make_stadium()
                 n_max            = int(self.circ_stad.L // (cp.VEH_LENGTH + min_gap))
@@ -80,15 +85,13 @@ class Scenario:
                         self.veh[N].append(cp.place_vehicles(self.circ_stad, N, "random", min_gap, seed))
 
             case ScenarioType.S3:
-                # Freinage d'urgence sur stade (N = 40), mesure dès t_w = 200 s
+                # Emergency braking in a stadium (N = 40), measured starting at t_w = 200 s
                 self.N              = 40 if self.single_lane else 40//(2*cp.N_LANES)
                 self.veh[self.N]    = []
                 self.circ_stad      = cp.make_stadium()
                 self.veh[self.N].append(cp.place_vehicles(self.circ_stad, self.N))
                 self.t_w            = 200
-                self.veh[self.N][0]["v"][:] = self.v_equilibre #Il faut encore fix la vitesse à l'equilibre, trouver comment l'avoir
-
-        #self.play_scenario()
+                self.veh[self.N][0]["v"][:] = self.v_equilibre 
                 s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
                 self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"],
                                     (s_e - self.params["s0"]) / self.params["T"]))
@@ -96,7 +99,7 @@ class Scenario:
 
 
     def _equilibrium_speed(self, N_veh, strategy):
-        """Calcule la vitesse d'équilibre exacte v_e pour un N et une stratégie donnés."""
+        """Calculates the exact equilibrium velocity v_e for a given N and strategy"""
         s_e = self.circ_stad.L / N_veh - cp.VEH_LENGTH
         local_params = {**self.params, "strategy": strategy}
 
@@ -108,7 +111,7 @@ class Scenario:
         return brentq(f, 0.0, local_params["v0"])
 
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
-        '''Prends 1 seed de veh avec ses 4 voies et run la simulation, update les tableaux'''
+        """Take 1 vehicle seed with its 4 lanes, run the simulation, and update the tables"""
 
         #_____LANE_MASKS_____
         lanes = []
@@ -154,17 +157,17 @@ class Scenario:
                 veh["s"][indices], veh["v"][indices] = s_new, v_new
 
                 #_____UPDATING_THE_TABLES_____
-                positions[lane, k]     = positions[lane, k - 1] + infos["dist"] #valeur après collisioon
-                speeds[lane][k]        = v_new #valeur après collision
+                positions[lane, k]     = positions[lane, k - 1] + infos["dist"] # value after collision
+                speeds[lane][k]        = v_new # value after collision
                 accelerations[lane][k] = infos["a_eff"]
-                gaps[lane][k]          = infos["gap"] # gap après la collision
-                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  # fix the impact output in step to match dan version of trajectory + impact avant la résolution de collision
+                gaps[lane][k]          = infos["gap"] # value after collision
+                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  
 
         return times, positions, speeds, accelerations, gaps, collisions
 
     #Made by IA
     def _run_single_seed(self, simulation, times, N_veh, strategy):
-        """Alloue les tableaux et isole les paramètres pour l'exécution parallèle d'une seed."""
+        """Allocates arrays and isolates parameters for the parallel execution of a seed"""
         # _____INIT-TABLES_____
         T = len(times)
         positions     = np.zeros((self.n_lanes, T, N_veh))
@@ -188,7 +191,7 @@ class Scenario:
 
 
     def play_scenario(self, confidence_level=0.95, strategy=cp.Strategy.dampStopNGo,force_recompute=False):
-        '''NP for now, probably can do better time complexity (not a dictionary pro) -> hehe fixed ;)'''
+        """Run or load cached simulations for a given strategy and return aggregated metrics with confidence intervals"""
         #_____LOAD-DATA_____
         self.params["strategy"] = strategy
 
@@ -200,12 +203,10 @@ class Scenario:
                 self.results = pickle.load(f)
             for N_veh, res in self.results.items():
                 self.E_hist[N_veh] = res["E_t"]
-                #print(f"N {N_veh} (chargé depuis le cache)")
-                #self.print_results(res)
             return self.results
 
         #_____PARALLEL_SIMULATION_____
-        times = np.arange(0.0, self.t_end + self.dt, self.dt) #need to change this line, but thats how i pass times to the helop function for now
+        times = np.arange(0.0, self.t_end + self.dt, self.dt) 
         self.results = dict()
         for N_veh, vehs in self.veh.items():
             # _____SIMULATION_____
@@ -223,8 +224,6 @@ class Scenario:
             #_____COMPUTE_&_DISPLAY_____
             self.results[N_veh] = self.compute_results(simulations, times, confidence_level)
             self.E_hist[N_veh]  = self.results[N_veh]["E_t"]
-            #print(f"N {N_veh}")
-            #self.print_results(self.results[N_veh])
 
         #_____CACHE_SAVE_____
         with open(cache_file, "wb") as f:
@@ -234,7 +233,7 @@ class Scenario:
 
 
     def compute_results(self, simulations, times, confidence_level):
-        '''build the trajectories to extract the data from the simulations, then mean it to produce one piece of result'''
+        """Build the trajectories to extract the data from the simulations, then mean it to produce one piece of result"""
         #_____INIT_TABLES_____
         Q        = np.zeros((len(simulations), self.n_lanes))
         C        = np.zeros((len(simulations), self.n_lanes))
@@ -314,8 +313,13 @@ class Scenario:
         )
         return mean, error_margin
 
-
+#_____DEPRECATED_/_LEGACY_____
+    @warnings.deprecated("Obsolete: Use visualization.make_comparison_table instead")
     def print_results(self, data):
+        """
+        [OBSOLETE] Raw console display of metrics.
+        Replaced by visualization.make_comparison_table for the final rendering.
+        """
         print(f"=== {self.scenario.value} ===")
         print(f"=== {self.params["strategy"]}  ===")
         #_____MEAN_&_CONFIDENCE_INTERVAL_____

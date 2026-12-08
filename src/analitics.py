@@ -5,7 +5,7 @@ import numpy as np
 import os
 import pandas as pd
 
-# --- CONFIGURATION VISUELLE GLOBALE ---
+#____STRATEGIES_&_CONSTANTS____
 STRATEGIES = [
     cp.Strategy.dampStopNGo,
     cp.Strategy.minBreaks,
@@ -23,6 +23,23 @@ STYLES = {
     cp.Strategy.minBreaks:   ("--", 2.0),
     cp.Strategy.maxVelocity: (":",  2.3),
 }
+
+measures = [
+    ("Q (débit) [véh/h]", "Q"),
+    ("C (collisions) [-]", "C"),
+    ("V_impact (vitesse d'impact) [m/s]", "V_impact"),
+    ("D_max (décélération maximale) [m/s²]", "D_max"),
+    ("D_99 (décélération 99e centile) [m/s²]", "D_99"),
+    ("sat (taux de saturation) [-]", "sat"),
+    ("E_bar (distance moyenne à l'équilibre) [-]", "E_bar"),
+    ("Min_gap (espacement minimal) [m]", "Min_gap"),
+    ("t_eps_0.1 (temps de convergence, ε = 0.1) [s]", "t_eps_0.1"),
+    ("conv_rate_0.1 (taux de convergence, ε = 0.1) [-]", "conv_rate_0.1"),
+    ("t_eps_0.05 (temps de convergence, ε = 0.05) [s]", "t_eps_0.05"),
+    ("conv_rate_0.05 (taux de convergence, ε = 0.05) [-]", "conv_rate_0.05"),
+    ("t_eps_0.01 (temps de convergence, ε = 0.01) [s]", "t_eps_0.01"),
+    ("conv_rate_0.01 (taux de convergence, ε = 0.01) [-]", "conv_rate_0.01"),
+]
 
 
 
@@ -82,7 +99,6 @@ def plot_s1_v0(sc, results_by_strat):
     plt.show()
     plt.close(fig)
 
-
 #____GRAPHIQUE_S2____
 def plot_Q_C_D99_E_on_N(results_by_strat, lane=0):
     keys = [("Q", "Q [veh/h]"), ("C", "Collisions C"), ("D_99", "D99 [m/s²]"), ("E_bar", "Ē")]
@@ -104,7 +120,6 @@ def plot_Q_C_D99_E_on_N(results_by_strat, lane=0):
     fig.savefig("../report/figures/S2_metrics_vs_N.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
-
 
 #____GRAPHIQUES S3____
 def plot_s3_E(sc, results_by_strat):
@@ -165,31 +180,11 @@ def plot_s3_v0(sc, results_by_strat):
     plt.show()
     plt.close(fig)
 
-
 #_____todo_____
-
 def pareto_front(res, lane_count):
     pass
 
-measures = [
-    ("Q (débit) [véh/h]", "Q"),
-    ("C (collisions) [-]", "C"),
-    ("V_impact (vitesse d'impact) [m/s]", "V_impact"),
-    ("D_max (décélération maximale) [m/s²]", "D_max"),
-    ("D_99 (décélération 99e centile) [m/s²]", "D_99"),
-    ("sat (taux de saturation) [-]", "sat"),
-    ("E_bar (distance moyenne à l'équilibre) [-]", "E_bar"),
-    ("Min_gap (espacement minimal) [m]", "Min_gap"),
-    ("t_eps_0.1 (temps de convergence, ε = 0.1) [s]", "t_eps_0.1"),
-    ("conv_rate_0.1 (taux de convergence, ε = 0.1) [-]", "conv_rate_0.1"),
-    ("t_eps_0.05 (temps de convergence, ε = 0.05) [s]", "t_eps_0.05"),
-    ("conv_rate_0.05 (taux de convergence, ε = 0.05) [-]", "conv_rate_0.05"),
-    ("t_eps_0.01 (temps de convergence, ε = 0.01) [s]", "t_eps_0.01"),
-    ("conv_rate_0.01 (taux de convergence, ε = 0.01) [-]", "conv_rate_0.01"),
-]
-    
-
-
+#____COMPARISON-TABLE____
 def comparison_table(res, lane_count,N):
     data                    = dict()
     for strat_name , res in res.items():
@@ -221,7 +216,7 @@ def comparison_table(res, lane_count,N):
             ]
         },
         {
-            'selector': 'th',  # 'th.row_heading' pour centrer uniquement l'index
+            'selector': 'th', 
             'props': [('text-align', 'center')]
         }
     ])
@@ -230,8 +225,8 @@ def comparison_table(res, lane_count,N):
     .format(precision=2)
 )
         
-
-
+        
+#_____todo_____
 # --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
 def run_report(scenario_type, single_lane=True, force_recompute=False):
     """Orchestre le scénario complet : collecte, affichage du tableau et tracé des figures."""
