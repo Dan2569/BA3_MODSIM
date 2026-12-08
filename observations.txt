@@ -1,0 +1,9 @@
+3 Discussion
+Interprétation des résultats et mise en perspective.
+S2 : 
+On peut observer que le modèle CTH qui limite les ondes stop & go maximise le débit des voitures parmis toutes les stratégies tout en étant la pire stratégie à minimiser le nombre de collisions, la distance d'équilibre et la décélération maximale. En effet, la stratégie gère mal les conditions extrêmes qui impliquent un freinage brusque, étant donné que les voitures sont placées aléatoirement.
+Le modèle de Gipps et IDM n'ont pas de collisions et on voit très bien leur comportement dans les figures :
+- Pour Gipps, on a le 2e meilleur total de voitures avec une distance d'équilibre supérieure à celle d'IDM, entrant dans les garanties de sécurité de la stratégie.
+- Pour IDM, on voit que pour limiter le nombre de freinages brusques, on freine une fois un bon coup pour décélérer progressivement. Ce qui est contre
+4 Limites
+Limites du modèle et de l’étude.
