@@ -192,7 +192,8 @@ def comparison_table(res, lane_count,N):
         for _,key in measures:
             if key not in res[N]:
                 collection.append("-")
-            moy,err         = res[N][key][0][lane_count], res[N][key][1][lane_count]
+            else:
+                moy,err         = res[N][key][0][lane_count], res[N][key][1][lane_count]
             if np.isnan(moy):
                 collection.append("-")
             else:
@@ -205,7 +206,7 @@ def comparison_table(res, lane_count,N):
     df.index                = [name for name,key in measures]
     display(
     df.style
-    .set_caption("Comparaison des stratégies")
+    .set_caption(f"Comparaison des stratégies {N}")
     .set_table_styles([
         {
             'selector': 'caption',

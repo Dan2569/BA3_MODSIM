@@ -95,7 +95,6 @@ class Scenario:
                 s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
                 self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"],
                                     (s_e - self.params["s0"]) / self.params["T"]))
-        self.play_scenario()
 
 
     def _equilibrium_speed(self, N_veh, strategy):
@@ -263,7 +262,7 @@ class Scenario:
                 Q[i, j]           = traj.flow_Q(self.t_w, self.t_end)
                 C[i, j]           = traj.collision_count()
                 D_max[i, j]       = traj.max_deceleration(self.t_w, self.t_end,0) if self.scenario == ScenarioType.S3 else traj.max_deceleration(self.t_w, self.t_end)
-                D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end,0) if self.scenario == ScenarioType.S3 else traj.max_deceleration(self.t_w, self.t_end)
+                D_99[i, j]        = traj.percentile_deceleration(self.t_w, self.t_end,0) if self.scenario == ScenarioType.S3 else traj.percentile_deceleration(self.t_w, self.t_end)
                 sat[i, j]         = traj.saturation_fraction(self.t_w, self.t_end)
                 E_t[i, j]         = traj.equilibrium_distance()
                 E_bar[i, j]       = traj.mean_equilibrium_distance(self.t_w, self.t_end)
@@ -287,14 +286,14 @@ class Scenario:
                                     "E_t"     : self._mean_metric(E_t, confidence_level)}
 
         #_____CONVERGENCE_ANALYSIS_____
-        if self.scenario == ScenarioType.S3 or self.scenario == ScenarioType.S1:
-            measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
-            for e in self.eps:
-                eps = eps_t[e]
-                conv_rate = np.isfinite(eps).astype(float)
-                eps[np.isinf(eps)] = np.nan
-                measure[f"t_eps_{e}"]    = self._mean_metric(eps, confidence_level)
-                measure[f"conv_rate_{e}"] = self._mean_metric(conv_rate, confidence_level)
+        #if self.scenario == ScenarioType.S3 or self.scenario == ScenarioType.S1:
+        measure["Min_gap"]              = self._mean_metric(min_g, confidence_level)
+        for e in self.eps:
+            eps = eps_t[e]
+            conv_rate = np.isfinite(eps).astype(float)
+            eps[np.isinf(eps)] = np.nan
+            measure[f"t_eps_{e}"]    = self._mean_metric(eps, confidence_level)
+            measure[f"conv_rate_{e}"] = self._mean_metric(conv_rate, confidence_level)
 
         return measure
 
