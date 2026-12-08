@@ -31,7 +31,7 @@ class Scenario:
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
         self.seeds         = list(range(20)) 
         self.v_equilibre   = cp.VLIM
-        self.t_end         = 1000
+        self.t_end         = 600
         self.t_w           = 300
         self.dt            = 0.1
         self.params = {
