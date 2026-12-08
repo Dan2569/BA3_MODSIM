@@ -67,8 +67,6 @@ def plot_s1_E(sc, results_by_strat):
     ax.legend()
     ax.grid(True)
     plt.tight_layout()
-    os.makedirs("../report/figures", exist_ok=True)
-    plt.savefig("../report/figures/S1_E_single_lane.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -94,8 +92,6 @@ def plot_s1_v0(sc, results_by_strat):
     ax.legend()
     ax.grid(True)
     plt.tight_layout()
-    os.makedirs("../report/figures", exist_ok=True)
-    plt.savefig("../report/figures/S1_v0_single_lane.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -116,8 +112,6 @@ def plot_Q_C_D99_E_on_N(results_by_strat, lane=0):
     for ax in axes[1]: ax.set_xlabel("N (véhicules)")
     axes[0, 0].legend()
     fig.tight_layout()
-    os.makedirs("../report/figures", exist_ok=True)
-    fig.savefig("../report/figures/S2_metrics_vs_N.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -144,9 +138,7 @@ def plot_s3_E(sc, results_by_strat):
     ax.set_title("Évolution de la distance à l'équilibre E(t) par rapport au temps après freinage")
     ax.legend()
     ax.grid(True)
-
     plt.tight_layout()
-    plt.savefig("../report/figures/S3_E_single_lane.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -174,9 +166,7 @@ def plot_s3_v0(sc, results_by_strat):
     ax.set_title("Évolution de la vitesse du véhicule 0 par rapport au temps (freineur)")
     ax.legend()
     ax.grid(True)
-
     plt.tight_layout()
-    plt.savefig("../report/figures/S3_v0_single_lane.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -210,7 +200,6 @@ def pareto_front(results_by_strat, lane=0):
     ax.set_title("Front de Pareto des 3 stratégies (S2, un point par densité N)")
     ax.legend(fontsize=8); ax.grid(True)
     plt.tight_layout()
-    plt.savefig("../report/figures/S2_Pareto.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
 
@@ -234,27 +223,38 @@ def comparison_table(res, lane_count,N):
 
     df = pd.DataFrame(data)
     df.index                = [name for name,key in measures]
-    display(
-    df.style
-    .set_caption(f"Comparaison des stratégies {N}")
-    .set_table_styles([
-        {
-            'selector': 'caption',
-            'props': [
-                ('text-align', 'center'),
-                ('font-size', '16px'),
-                ('font-weight', 'bold')
-            ]
-        },
-        {
-            'selector': 'th',
-            'props': [('text-align', 'center')]
-        }
-    ])
-    .set_properties(**{'text-align': 'center'})
-    .background_gradient(cmap="Blues")
-    .format(precision=2)
-)
+    fig, ax = plt.subplots(
+        figsize=(len(df.columns) * 2.5 + 2, len(df) * 0.5 + 1.5)
+    )
+    ax.axis("off")  # Cache les axes X et Y
+
+    ax.set_title(
+        f"Comparaison des stratégies {N}", fontsize=14, fontweight="bold", pad=15
+    )
+
+    table = ax.table(
+        cellText=df.values,
+        colLabels=df.columns,
+        rowLabels=df.index,
+        cellLoc="center",
+        rowLoc="center",
+        loc="center",
+    )
+
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1.2, 1.8)  
+
+    for (row, col), cell in table.get_celld().items():
+        if row == 0 or col == -1:  
+            cell.set_text_props(weight="bold", color="white")
+            cell.set_facecolor("#2b5c8f")  
+        elif row % 2 == 0:  
+            cell.set_facecolor("#f2f6fa")
+            
+    plt.savefig(f"../report/figures/comparaison_table_{N} ", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
 
 
 # --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
