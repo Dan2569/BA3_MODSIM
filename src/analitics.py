@@ -166,10 +166,38 @@ def plot_s3_v0(sc, results_by_strat):
     plt.close(fig)
 
 
-#_____todo_____
+def _pareto(pts):
+    front, best = [], np.inf
+    for q, d in sorted(pts, reverse=True):
+        if d < best:
+            front.append((q, d)); best = d
+    return front
 
-def pareto_front(res, lane_count):
-    pass
+def pareto_front(results_by_strat, lane=0):
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    COLORS = {s: f"C{i}" for i, s in enumerate(STRATEGIES)}
+    pts = []
+    for strat in STRATEGIES:
+        by_N = results_by_strat[strat]
+        Ns   = sorted(by_N)
+        q    = np.array([by_N[N]["Q"][0][lane]    for N in Ns])
+        d    = np.array([by_N[N]["D_99"][0][lane] for N in Ns])
+        c    = np.array([by_N[N]["C"][0][lane]    for N in Ns]) > 0
+        ax.plot(q, d, "-", color=COLORS[strat], lw=1, alpha=0.5)
+        ax.scatter(q[~c], d[~c], color=COLORS[strat], s=40, label=LABELS[strat])
+        ax.scatter(q[c], d[c], facecolors="none", edgecolors=COLORS[strat], s=40)
+        pts += list(zip(q[~c], d[~c]))
+
+    ax.plot(*zip(*_pareto(pts)), "k--", lw=1.2, label="Front de Pareto (sans collision)")
+    ax.scatter([], [], facecolors="none", edgecolors="gray", label="creux si collisions")
+    ax.set_xlabel("Débit Q [véh/h]")
+    ax.set_ylabel("D99 [m/s²]")
+    ax.set_title("Front de Pareto des 3 stratégies (S2, un point par densité N)")
+    ax.legend(fontsize=8); ax.grid(True)
+    plt.tight_layout()
+    plt.savefig("../report/figures/S2_Pareto.png", dpi=300, bbox_inches="tight")
+    plt.show()
+    plt.close(fig)
 
 def comparison_table(res, lane_count, scenarios):
     pass
