@@ -214,7 +214,6 @@ def pareto_front(results_by_strat, lane=0):
     plt.show()
     plt.close(fig)
 
-
 #____COMPARISON-TABLE____
 def comparison_table(res, lane_count,N):
     data                    = dict()
@@ -229,10 +228,10 @@ def comparison_table(res, lane_count,N):
                 collection.append("-")
             else:
                 collection.append(f"{moy:.3f} \u00b1 {err:.3f}")
-                
-            
+
+
         data[strat_name]    = collection
-        
+
     df = pd.DataFrame(data)
     df.index                = [name for name,key in measures]
     display(
@@ -248,7 +247,7 @@ def comparison_table(res, lane_count,N):
             ]
         },
         {
-            'selector': 'th', 
+            'selector': 'th',
             'props': [('text-align', 'center')]
         }
     ])
@@ -256,9 +255,8 @@ def comparison_table(res, lane_count,N):
     .background_gradient(cmap="Blues")
     .format(precision=2)
 )
-        
-        
-#_____todo_____
+
+
 # --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
 def run_report(scenario_type, single_lane=True, force_recompute=False):
     """Orchestre le scénario complet : collecte, affichage du tableau et tracé des figures."""
