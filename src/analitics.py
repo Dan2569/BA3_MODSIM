@@ -180,7 +180,6 @@ def plot_s3_v0(sc, results_by_strat):
     plt.show()
     plt.close(fig)
 
-<<<<<<< HEAD
 
 def _pareto(pts):
     front, best = [], np.inf
@@ -214,11 +213,7 @@ def pareto_front(results_by_strat, lane=0):
     plt.savefig("../report/figures/S2_Pareto.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
-=======
-#_____todo_____
-def pareto_front(res, lane_count):
-    pass
->>>>>>> refs/remotes/origin/develop
+
 
 #____COMPARISON-TABLE____
 def comparison_table(res, lane_count,N):
