@@ -7,7 +7,11 @@
 
 \usepackage{ulb-template}
 \usepackage{subcaption}
+\usepackage{bookmark}
+\usepackage{float}
+\usepackage{longtable}
 
+\usepackage{csquotes}
 \usepackage[backend=biber, style=alphabetic]{biblatex}
 \addbibresource{bibliography.bib}
 
@@ -45,10 +49,12 @@ Dans ce modèle, pour $n \in \{1,\dots,N\}$ avec $N$ véhicules de longueur $l$ 
 \end{equation}
 où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
 
-Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}. 
+Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}.
+
 \subsection{Stratégies de conduite}
 %TODO : A voir si chaque paramètre varie
 Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+
 \paragraph{Amortissement (\texttt{dampStopNGo}) :}
 \begin{equation}
 \begin{aligned}
@@ -56,55 +62,59 @@ Chaque stratégie de conduite est déterministe et dépend uniquement du leader 
   a_{\text{variation}} &= \frac{s_n - s^*_n}{T^2} + \frac{\Delta v_n}{T}, &\qquad f_{\text{CTH}}(s_n, v_n, \Delta v_n) &= \min\left(a_{\text{libre}}, \, a_{\text{variation}}\right)
 \end{aligned}
 \end{equation}
-\begin{table}[htbp]
-\centering
-\caption{Paramètres du modèle CTH linéaire}
-\label{tab:parametres_cth}
-\begin{tabular}{|c|l|p{8cm}|c|c|}
+
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres du modèle CTH linéaire}\label{tab:parametres_cth} \\
 \hline
 \textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
 \hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_cth}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
 $v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
 \hline
 $s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader, mesurée pare-chocs à pare-chocs. & 2,0 & m \\
 \hline
 $T$ & Temps inter-véhiculaire & Temps de suivi souhaité, utilisé pour déterminer la distance désirée en fonction de la vitesse. & 1,5 & s \\
 \hline
-$s_n^*$ & Distance désirée & Distance que le véhicule souhaite maintenir par rapport au véhicule précédent :
-$s_n^*=s_0+v_nT$. & -- & m \\
+$s_n^*$ & Distance désirée & Distance que le véhicule souhaite maintenir par rapport au véhicule précédent : $s_n^*=s_0+v_nT$. & -- & m \\
 \hline
 $a_{\text{libre}}$ & Accélération libre & Accélération liée à l'écart entre la vitesse actuelle et la vitesse désirée. & -- & m/s$^2$ \\
 \hline
 $a_{\text{variation}}$ & Accélération de suivi & Accélération liée à l'écart entre la distance réelle et la distance désirée, ainsi qu'à la vitesse relative. & -- & m/s$^2$ \\
 \hline
-\end{tabular}
-\end{table}
-où $s_0$ est l'espacement mininmal de sécurité à l'arrêt, $T$ le temps inter-véhiculaire et $v0$ la vitesse désirée en voie libre.
-La distance cible $s^*_n$ est linéaire à la vitesse $v_n$, alors que les deux accélérations sont mis en concurrence:
-$a_{\text{libre}}$ ramène le véhicule à la vitesse désirée $v0$ lorsqu'on se trouve en régime libre, tandis que
-$a_{\text{variation}}$ maintient le suivi du leader combinant la distance de la cible ($\frac{s_n - s^*_n}{T^2}$) et le terme d'amortissement($\frac{\Delta v_n}{T}$).
-L'opérateur $\min$ sélectionne la valeur la plus faibles, guarantissant la contrainte de sécurité et la stabilisation vers $v_0$
+\end{longtable}
 
 \paragraph{Freinages doux (\texttt{minBreaks}) :} % À compléter (équation + motivation IDM)
 \begin{equation}
-\begin{aligned}
-  s_n^* &= s_0 + \max\left(0,\;v_n T + \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \\
-  f_{\text{IDM}}(s_n,v_n,\Delta v_n)
-  &= a_{\max}\left[
-  1-\left(\frac{v_n}{v_0}\right)^\delta
-  -\left(\frac{s_n^*}{s_n}\right)^2
-  \right]
-\end{aligned}
+  s_n^* = s_0 + \max\left(0,\;v_n T + \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \qquad
+  f_{\text{IDM}}(s_n,v_n,\Delta v_n) = a_{\max}\left[1-\left(\frac{v_n}{v_0}\right)^\delta -\left(\frac{s_n^*}{s_n}\right)^2\right]
 \end{equation}
 
-\begin{table}[htbp]
-\centering
-\caption{Paramètres du modèle Intelligent Driver Model (IDM)}
-\label{tab:parametres_idm}
-\begin{tabular}{|c|l|p{7cm}|c|c|}
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres du modèle Intelligent Driver Model (IDM)}\label{tab:parametres_idm} \\
 \hline
 \textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
 \hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_idm}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
 $v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
 \hline
 $s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader. & 2,0 & m \\
@@ -121,36 +131,34 @@ $s_n^*$ & Distance désirée & Distance de sécurité souhaitée, calculée en f
 \hline
 $s_{\text{safe}}$ & Distance minimale numérique & Valeur minimale utilisée pour éviter une division par zéro dans le calcul de l'accélération. & $10^{-6}$ & m \\
 \hline
-\end{tabular}
-\end{table}
-
+\end{longtable}
 
 \paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
 \begin{equation}
 \begin{aligned}
-  v_{n-1} &= \max(0,v_n-\Delta v_n), \\[4pt]
-  v_{n,\text{libre}} &= v_n + 2.5a_{\max}\tau
-  \left(1-\frac{v_n}{v_0}\right)
-  \sqrt{0.025+\frac{v_n}{v_0}}, \\[4pt]
-  v_{n,\text{sûre}} &= -b\tau +
-  \sqrt{(b\tau)^2+b\left[
-  2(s_n-s_0)-v_n\tau+
-  \frac{v_{n-1}^2}{b_{\text{leader}}}
-  \right]}, \\[4pt]
-  v_n(t+\tau) &= \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\[4pt]
-  f_{\text{Gipps}}(s_n,v_n,\Delta v_n)
-  &= \frac{v_n(t+\tau)-v_n(t)}{\tau}
+  v_{n-1} &= \max(0,v_n-\Delta v_n), \qquad v_n(t+\tau) = \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\
+  v_{n,\text{libre}} &= v_n + 2{,}5\,a_{\max}\tau \left(1-\frac{v_n}{v_0}\right)\sqrt{0{,}025+\frac{v_n}{v_0}}, \\
+  v_{n,\text{sûre}} &= -b\tau + \sqrt{(b\tau)^2+b\left[2(s_n-s_0)-v_n\tau+\frac{v_{n-1}^2}{b_{\text{leader}}}\right]}, \\
+  f_{\text{Gipps}}(s_n,v_n,\Delta v_n) &= \frac{v_n(t+\tau)-v_n(t)}{\tau}
 \end{aligned}
 \end{equation}
 
-\begin{table}[H]
-\centering
-\caption{Paramètres du modèle de Gipps}
-\label{tab:parametres_gipps}
-\begin{tabular}{|c|l|p{7cm}|c|c|}
+\begin{longtable}{|c|l|p{6.2cm}|c|c|}
+\caption{Paramètres du modèle de Gipps}\label{tab:parametres_gipps} \\
 \hline
 \textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
 \hline
+\endfirsthead
+\multicolumn{5}{l}{\small\slshape Suite de la table~\ref{tab:parametres_gipps}} \\
+\hline
+\textbf{Symbole} & \textbf{Nom} & \textbf{Description} & \textbf{Valeur} & \textbf{Unité} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\small\slshape Suite page suivante} \\
+\endfoot
+\hline
+\endlastfoot
 $v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation libre. & 7 & m/s \\
 \hline
 $s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader. & 2,0 & m \\
@@ -169,10 +177,7 @@ $v_{n,\text{sûre}}$ & Vitesse sûre & Vitesse maximale permettant de respecter 
 \hline
 $v_n(t+\tau)$ & Vitesse future & Vitesse calculée par le modèle après l'intervalle de décision $\tau$. & -- & m/s \\
 \hline
-\end{tabular}
-\end{table}
-
-
+\end{longtable}
 % TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
 
 \subsection{Protocole et critères d'évaluation}
@@ -185,8 +190,7 @@ Trois scénarios évaluent les stratégies :
 %TODO : Voir la fênetre supp pour S3 dans le code
 Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mesure $[300, 600]\,\text{s}$ pour le régime stationnaire (complétée par $[190, 350]\,\text{s}$ sur \textbf{S3} pour analyser les effets transitoires du freinage), moyennée sur 20 graines aléatoires avec un intervalle de confiance à $95\,\%$.
 
-Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la\textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
-
+Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
 \section{Résultats}\label{sec:resultats}
 Présentation des résultats des simulations (figures, tableaux).
 
@@ -216,16 +220,14 @@ Présentation des résultats des simulations (figures, tableaux).
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/S3_E_single_lane.png}
-    \label{fig:s1_E}
+    \label{fig:s3_E}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/S3_v0_single_lane.png}
-    \label{fig:s1_v0}
+    \label{fig:s3_v0}
   \end{subfigure}
-  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
-  \label{fig:s1_single_lane}
 \end{figure}
 
 \section{Discussion}\label{sec:discussion}
