@@ -205,41 +205,178 @@ Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mes
 
 Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.\section{Résultats}\label{sec:resultats}
 Présentation des résultats des simulations (figures, tableaux).
+\subsection{Tableaux comparatifs des stratégies}
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{{figures/comparaison_table_22 }.png}
+        \caption{Scénario S1 ($N = 22$)}
+        \label{fig:tab_22}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{{figures/comparaison_table_40 }.png}
+        \caption{Scénario S3 ($N = 40$)}
+        \label{fig:tab_40}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{{figures/comparaison_table_40 }.png}
+        \caption{Scénario S2 ($N = 60$)}
+        \label{fig:tab_60}
+    \end{subfigure}
+    \caption{Synthèse quantitative des métriques de performance pour chaque scénario.}
+    \label{fig:annexe_tables}
+\end{figure}
 
 \subsection{Stabilité face à une perturbation (Scénario S1)}
 
 \begin{figure}[htbp]
-  \centering
-  \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S1_E_single_lane.png}
-    \label{fig:s1_E}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.85\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/S1_v0_single_lane.png}
-    \label{fig:s1_v0}
-  \end{subfigure}
-  \caption{Dynamique transitoire du scénario S1 sur voie unique ($N = 22$, $L = 230\,\text{m}$).}
-  \label{fig:s1_single_lane}
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_E_rt0.png}
+        \caption{$E(t)$ avec $\text{rt} = 0\text{ s}$}
+        \label{fig:s1_e_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_E_rt1.png}
+        \caption{$E(t)$ avec $\text{rt} = 1\text{ s}$}
+        \label{fig:s1_e_rt1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_E_single_lane.png}
+        \caption{$E(t)$ voie unique}
+        \label{fig:s1_e_sl}
+    \end{subfigure}
+
+    \vspace{0.4cm}
+
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_v0_rt0.png}
+        \caption{$v_0(t)$ avec $\text{rt} = 0\text{ s}$}
+        \label{fig:s1_v0_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_v0_rt1.png}
+        \caption{$v_0(t)$ avec $\text{rt} = 1\text{ s}$}
+        \label{fig:s1_v0_rt1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S1_v0_single_lane.png}
+        \caption{$v_0(t)$ voie unique}
+        \label{fig:s1_v0_sl}
+    \end{subfigure}
+    \caption{Évolution de la distance à l'équilibre $E(t)$ et de la vitesse du véhicule $0$ dans le scénario S1.}
+    \label{fig:annexe_s1}
 \end{figure}
 
 \subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
-\subsection{Réponse au freinage d'urgence (Scénario S3)}
+
+\subsection{Scénario S2 : Balayage en densité et fronts de Pareto}
+
 \begin{figure}[htbp]
-  \centering
-  \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_E_single_lane.png}
-    \label{fig:s3_E}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[b]{0.85\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S2_rt0.png}
+        \caption{Métriques selon $N$ ($\text{rt} = 0\text{ s}$)}
+        \label{fig:s2_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S2_rt1.png}
+        \caption{Métriques selon $N$ ($\text{rt} = 1\text{ s}$)}
+        \label{fig:s2_rt1}
+    \end{subfigure}
+
+    \vspace{0.4cm}
+
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S2_metrics_vs_N.png}
+        \caption{Métriques selon $N$ (référence)}
+        \label{fig:s2_metrics}
+    \end{subfigure}
+    \caption{Influence de la densité $N$ sur le débit, les collisions, la décélération et l'équilibre en S2.}
+    \label{fig:annexe_s2}
+\end{figure}
+
+\begin{figure}[htbp]
     \centering
-    \includegraphics[width=\linewidth]{figures/S3_v0_single_lane.png}
-    \label{fig:s3_v0}
-  \end{subfigure}
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S2_front_pareto_rt0.png}
+        \caption{Front de Pareto ($\text{rt} = 0\text{ s}$)}
+        \label{fig:pareto_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S2_front_pareto_rt1.png}
+        \caption{Front de Pareto ($\text{rt} = 1\text{ s}$)}
+        \label{fig:pareto_rt1}
+    \end{subfigure}
+    \caption{Comparaison multicritère (débit $Q$ vs décélération $D_{99}$) selon le temps de réaction.}
+    \label{fig:annexe_pareto}
+\end{figure}
+
+\subsection{Réponse au freinage d'urgence (Scénario S3)}
+\subsection{Scénario S3 : Freinage d'urgence}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S3_E_rt0.png}
+        \caption{$E(t)$ avec $\text{rt} = 0\text{ s}$}
+        \label{fig:s3_e_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S3_E_rt1.png}
+        \caption{$E(t)$ avec $\text{rt} = 1\text{ s}$}
+        \label{fig:s3_e_rt1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S3_E_single_lane.png}
+        \caption{$E(t)$ voie unique}
+        \label{fig:s3_e_sl}
+    \end{subfigure}
+
+    \vspace{0.4cm}
+
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S3_v0_rt0.png}
+        \caption{$v_0(t)$ avec $\text{rt} = 0\text{ s}$}
+        \label{fig:s3_v0_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/S3_v0_rt1.png}
+        \caption{$v_0(t)$ avec $\text{rt} = 1\text{ s}$}
+        \label{fig:s3_v0_rt1}
+    \end{subfigure}
+    \caption{Réponse du trafic au freinage d'urgence ($t = 200\text{ s}$) dans le scénario S3.}
+    \label{fig:annexe_s3}
 \end{figure}
 
 \section{Discussion}\label{sec:discussion}
