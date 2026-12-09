@@ -26,11 +26,22 @@ Simulation microscopique de trafic (*car-following*) sur circuit fermé comparan
    python -m venv .venv
    source .venv/bin/activate      # Linux / macOS
    # .venv\Scripts\activate         # Windows (PowerShell)
+   ```
 
 2. Installer les dépendances :
    ```bash
    pip install -r requirements.txt
+   ```
 
 ## Exécution
 
+  ```bash
+  jupyter notebook notebooks/Template.ipynb 
+  ```
+
 Ouvrir et exécuter les cellules de `Template.ipynb` (en veillant à ce que le dossier `cache/` soit accessible ou recalculable). Les figures générées sont enregistrées dans `report/figures/` et intégrées dans le rapport PDF.
+
+
+## Remarque
+
+**Temps d'exécution** : le dossier notebooks/cache/ est livré vide. Au premier lancement, toutes les simulations (20 graines par scénario) sont recalculées, ce qui peut prendre plusieurs minutes (jusqu'à 15 min selon la machine). Les exécutions suivantes sont quasi instantanées grâce au cache (.pkl).

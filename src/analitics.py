@@ -2,7 +2,7 @@ import circuit_template as cp
 from scenario import Scenario, ScenarioType
 import matplotlib.pyplot as plt
 import numpy as np
-import os
+from pathlib import Path
 import pandas as pd
 
 #____STRATEGIES_&_CONSTANTS____
@@ -242,6 +242,9 @@ def comparison_table(res, lane_count,N,rt=0):
             cell.set_facecolor("#2b5c8f")
         elif row % 2 == 0:
             cell.set_facecolor("#f2f6fa")
+            
+    out = Path("../report/figures")
+    out.mkdir(parents=True, exist_ok=True)
     if rt == 1:
         plt.savefig(f"../report/figures/comparaison_table_{N}_rt1", dpi=300, bbox_inches="tight")
     else:
@@ -250,8 +253,3 @@ def comparison_table(res, lane_count,N,rt=0):
     plt.close(fig)
 
 
-
-# --- POINT D'ENTRÉE UNIQUE POUR LE NOTEBOOK ---
-def run_report(scenario_type, single_lane=True, force_recompute=False):
-    """Orchestre le scénario complet : collecte, affichage du tableau et tracé des figures."""
-    pass
