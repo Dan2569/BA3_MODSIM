@@ -36,7 +36,7 @@ class Scenario:
         self.dt            = 0.1
         self.params = {
             # --- Physical parameters of the driving models ---
-            "v0": 7,                                # desired speed [m/s]
+            "vd": 7,                                # desired speed [m/s]
             "s0": 2.0,                              # minimum bumper-to-bumper standstill gap [m]
             "T": 1.5,                               # safe time headway [s] (CTH & IDM)
             "a_max": 1.0,                           # maximum comfortable acceleration [m/s²]
@@ -92,7 +92,7 @@ class Scenario:
                 self.t_w            = 200
                 self.veh[self.N][0]["v"][:] = self.v_equilibre
                 s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
-                self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"],
+                self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["vd"],
                                     (s_e - self.params["s0"]) / self.params["T"]))
 
 
@@ -104,9 +104,9 @@ class Scenario:
         f = lambda v: float(cp.acceleration(s_e, v, 0.0, local_params))
         if f(0.0) <= 0.0:
             return 0.0
-        if f(local_params["v0"]) >= 0.0:
-            return float(local_params["v0"])
-        return brentq(f, 0.0, local_params["v0"])
+        if f(local_params["vd"]) >= 0.0:
+            return float(local_params["vd"])
+        return brentq(f, 0.0, local_params["vd"])
 
     def _simulation_loop(self, veh, times, positions, speeds, accelerations, gaps, collisions, params):
         """Take 1 vehicle seed with its 4 lanes, run the simulation, and update the tables"""

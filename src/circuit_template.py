@@ -300,20 +300,20 @@ def print_neighbours_table(veh, L):
 
 def cth_lineaire(gap, v, dv, params):
     """Linear law with constant inter-vehicle time (ACC type, CTH in English)"""
-    v0 = params["v0"]
+    vd = params["vd"]
     s0 = params["s0"]
     T = params["T"]
 
     s_star = s0 + v * T
 
     a_variation = (gap - s_star) / (T ** 2) + dv / T
-    a_libre = (v0 - v) / T
+    a_libre = (vd - v) / T
 
     return np.minimum(a_libre, a_variation)
 
 def idm(gap, v, dv, params):
     """IDM's model (Intelligent Driver Model) """
-    v0    = params["v0"]
+    vd    = params["vd"]
     s0    = params["s0"]
     T     = params["T"]
     a_max = params["a_max"]
@@ -323,11 +323,11 @@ def idm(gap, v, dv, params):
     s_star = s0 + np.maximum(0, v * T - (v * dv) / (2 * np.sqrt(a_max * b)))
     gap_safe = np.maximum(gap, 1e-6)
 
-    return a_max * (1 - (v / v0) ** delta - (s_star / gap_safe) ** 2)
+    return a_max * (1 - (v / vd) ** delta - (s_star / gap_safe) ** 2)
 
 def gipps(gap, v, dv, params):
     """Gipps' model (1981)"""
-    v0 = params["v0"]
+    vd = params["vd"]
     s0 = params["s0"]
     a = params["a_max"]
     b = params["b"]
@@ -335,8 +335,8 @@ def gipps(gap, v, dv, params):
     tau_g = params["tau_g"]
 
     v_leader = np.maximum(0.0, v + dv)
-    v_free = v + 2.5 * a * tau_g * (1 - v / v0) * np.sqrt(0.025 + v / v0)
-
+    v_free = v + 2.5 * a * tau_g * (1 - v / vd) * np.sqrt(np.maximum(0.0, 0.025 + v / vd))
+        
     radicand = (b * tau_g) ** 2 + b * (2 * (gap - s0) - v * tau_g + (v_leader ** 2) / b_leader)
     v_safe = np.maximum(0.0, -b * tau_g + np.sqrt(np.maximum(0.0, radicand)))
 
