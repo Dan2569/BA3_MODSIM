@@ -10,10 +10,12 @@
 \usepackage{bookmark}
 \usepackage{float}
 \usepackage{longtable}
-
 \usepackage{csquotes}
 \usepackage[backend=biber, style=alphabetic]{biblatex}
-\addbibresource{bibliography.bib}
+\usepackage{ulb-template}
+\geometry{top=1.8cm, bottom=2cm, headheight=0pt, headsep=0pt}
+%\addbibresource{bibliography.bib} %TODO: RAJOUTER LA BIBLIOGRAPHIE
+
 
 %% ── Métadonnées (pied de page + PDF) ────────────────────────
 \ulbTitle   {Modélisation et simulation\,: Rapport}
@@ -24,9 +26,14 @@
   pdftitle  = {Modélisation et simulation : Rapport},
   pdfauthor = {Narcisi, P. ; Badi Budu, C. ; Tshiswaka, D.},
 }
+% --- Test du nombre de pages de texte pur (à commenter ensuite avec %) ---
+%\RenewDocumentEnvironment{figure}{O{} +b}{}{}
+%\RenewDocumentEnvironment{table}{O{} +b}{}{}
+%\RenewDocumentEnvironment{longtable}{O{} m +b}{}{}
 
 \begin{document}
-
+\fancyhead{}
+\renewcommand{\headrulewidth}{0pt}
 %% ── Bloc titre (remplace la page de garde) ──────────────────
 \begin{center}
   {\sffamily\bfseries\LARGE Modélisation et simulation\,: Rapport\par}
@@ -75,9 +82,9 @@ $v_0$ & Vitesse désirée & Vitesse souhaitée par le conducteur en circulation 
 \hline
 $s_0$ & Distance minimale & Distance minimale souhaitée entre le véhicule suiveur et le leader, mesurée pare-chocs à pare-chocs. & 2,0 & m \\
 \hline
-$T$ & Temps inter-véhiculaire & Temps de suivi souhaité pour la distance désirée (non utilisé dans \texttt{maxVelocity}). & 1,5 & s \\
+$T$ & Temps inter-véhiculaire & Temps de suivi souhaité pour la distance désirée (non utilisé dans \texttt{smoothMaxFlow}). & 1,5 & s \\
 \hline
-$s_n^*$ & Distance désirée & Distance de sécurité souhaitée vis-à-vis du leader (non utilisé dans \texttt{maxVelocity}). & -- & m \\
+$s_n^*$ & Distance désirée & Distance de sécurité souhaitée vis-à-vis du leader (non utilisé dans \texttt{smoothMaxFlow}). & -- & m \\
 \hline
 $a_{\max}$ & Accélération maximale & Accélération maximale du modèle (non utilisé dans \texttt{dampStopNGo}). & 1,0 & m/s$^2$ \\
 \hline
@@ -123,8 +130,8 @@ $a_{\text{variation}}$ & Accélération de suivi & Accélération liée à l'éc
 Pour privilégier des freinages doux et éviter les collisions, le modèle IDM (\emph{Intelligent Driver Model}) calcule l'accélération du véhicule $n$ en fonction de la distance désirée $s_n^*$, qui prend en compte la vitesse actuelle et la vitesse relative au leader :
 
 \begin{equation}
-  s_n^* = s_0 + \max\left(0,\;v_n T + \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \qquad
-  f_{\text{IDM}}(s_n,v_n,\Delta v_n) = a_{\max}\left[1-\left(\frac{v_n}{v_0}\right)^\delta -\left(\frac{s_n^*}{s_n}\right)^2\right]
+  s_n^* = s_0 + \max\left(0,\;v_n T - \frac{v_n\Delta v_n}{2\sqrt{a_{\max}b}}\right), \qquad
+  f_{\text{IDM}}(s_n,v_n,\Delta v_n) = a_{\max}\left[1-\left(\frac{v_n}{v_0}\right)^\delta -\left(\frac{s_n^*}{\max(s_n, s_{\text{safe}})}\right)^2\right]
 \end{equation}
 
 Ce modèle est intéressant pour ses freinages doux et l'absence de collision, grâce au terme $(s_n^*/s_n)^2$, mais il est plus délicat à calibrer à cause de ses nombreux paramètres.
@@ -151,18 +158,18 @@ $s_{\text{safe}}$ & Distance minimale numérique & Valeur minimale utilisée pou
 \hline
 \end{longtable}
 
-\paragraph{Débit maximal (\texttt{maxVelocity}) :} % À compléter (équation + motivation Gipps)
+\paragraph{Débit maximal (\texttt{smoothMaxFlow}) :} % À compléter (équation + motivation Gipps)
 Enfin, le modèle de Gipps calcule la vitesse future du véhicule $n$ en fonction de la vitesse actuelle, de la distance au leader et de la vitesse relative, en prenant en compte les contraintes de sécurité et de confort :
 \begin{equation}
 \begin{aligned}
-  v_{n-1} &= \max(0,v_n-\Delta v_n), \qquad v_n(t+\tau) = \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\
-  v_{n,\text{libre}} &= v_n + 2{,}5\,a_{\max}\tau \left(1-\frac{v_n}{v_0}\right)\sqrt{0{,}025+\frac{v_n}{v_0}}, \\
-  v_{n,\text{sûre}} &= -b\tau + \sqrt{(b\tau)^2+b\left[2(s_n-s_0)-v_n\tau+\frac{v_{n-1}^2}{b_{\text{leader}}}\right]}, \\
-  f_{\text{Gipps}}(s_n,v_n,\Delta v_n) &= \frac{v_n(t+\tau)-v_n(t)}{\tau}
+  v_{n-1} &= \max(0,\,v_n+\Delta v_n), \qquad v_n(t+\tau_g) = \min(v_{n,\text{libre}},v_{n,\text{sûre}}), \\
+  v_{n,\text{libre}} &= v_n + 2{,}5\,a_{\max}\tau_g \left(1-\frac{v_n}{v_0}\right)\sqrt{0{,}025+\frac{v_n}{v_0}}, \\
+  v_{n,\text{sûre}} &= \max\left(0,\;-b\tau_g + \sqrt{(b\tau_g)^2+b\left[2(s_n-s_0)-v_n\tau_g+\frac{v_{n-1}^2}{b_{\text{leader}}}\right]}\right), \\
+  f_{\text{Gipps}}(s_n,v_n,\Delta v_n) &= \frac{v_n(t+\tau_g)-v_n(t)}{\tau_g}
 \end{aligned}
 \end{equation}
 
-Ce modèle est intéressant pour son débit élevé, car le suiveur se cale sur la distance de sécurité minimale, mais il est sensible au choix du temps de réaction $\tau$.
+Ce modèle vise le débit maximal compatible avec une distance d'arrêt garantie sur l'horizon $\tau$, ce qui le rend plus prudent en régime dense et sensible au choix de ce paramètre.
 
 \begin{longtable}{|c|l|p{6.2cm}|c|c|}
 \caption{Paramètres spécifiques au modèle de Gipps}\label{tab:parametres_gipps} \\
@@ -182,13 +189,13 @@ Ce modèle est intéressant pour son débit élevé, car le suiveur se cale sur 
 \endlastfoot
 $b_{\text{leader}}$ & Décélération du leader & Décélération supposée du véhicule précédent dans le calcul de la vitesse de sécurité. & 2,0 & m/s$^2$ \\
 \hline
-$\tau$ & Temps de réaction du modèle & Intervalle de décision interne utilisé pour calculer la vitesse future du véhicule. & 1,0 & s \\
+$\tau_g$ & Temps de réaction du modèle & Intervalle de décision interne utilisé pour calculer la vitesse future du véhicule. & 1,0 & s \\
 \hline
 $v_{n,\text{libre}}$ & Vitesse libre & Vitesse que le véhicule pourrait atteindre sans contrainte liée au véhicule précédent. & -- & m/s \\
 \hline
 $v_{n,\text{sûre}}$ & Vitesse sûre & Vitesse maximale permettant de respecter la contrainte de sécurité vis-à-vis du véhicule précédent. & -- & m/s \\
 \hline
-$v_n(t+\tau)$ & Vitesse future & Vitesse calculée par le modèle après l'intervalle de décision $\tau$. & -- & m/s \\
+$v_n(t+\tau_g)$ & Vitesse future & Vitesse calculée par le modèle après l'intervalle de décision $\tau$. & -- & m/s \\
 \hline
 \end{longtable}
 % TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
@@ -204,185 +211,209 @@ Trois scénarios évaluent les stratégies :
 Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mesure $[300, 600]\,\text{s}$ pour le régime stationnaire (complétée par $[190, 350]\,\text{s}$ sur \textbf{S3} pour analyser les effets transitoires du freinage), moyennée sur 20 graines aléatoires avec un intervalle de confiance à $95\,\%$.
 
 Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.\section{Résultats}\label{sec:resultats}
-Présentation des résultats des simulations (figures, tableaux).
-\subsection{Tableaux comparatifs des stratégies}
-\begin{figure}[htbp]
-    \centering
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{{figures/comparaison_table_22 }.png}
-        \caption{Scénario S1 ($N = 22$)}
-        \label{fig:tab_22}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{{figures/comparaison_table_40 }.png}
-        \caption{Scénario S3 ($N = 40$)}
-        \label{fig:tab_40}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{{figures/comparaison_table_40 }.png}
-        \caption{Scénario S2 ($N = 60$)}
-        \label{fig:tab_60}
-    \end{subfigure}
-    \caption{Synthèse quantitative des métriques de performance pour chaque scénario.}
-    \label{fig:annexe_tables}
-\end{figure}
 
 \subsection{Stabilité face à une perturbation (Scénario S1)}
-
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.45\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S1_E_rt0.png}
-        \caption{$E(t)$ avec $\text{rt} = 0\text{ s}$}
+        \caption{$E(t)$ avec $\tau=0 \text{ s}$}
         \label{fig:s1_e_rt0}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.45\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S1_E_rt1.png}
-        \caption{$E(t)$ avec $\text{rt} = 1\text{ s}$}
+        \caption{$E(t)$ avec $\tau=1 \text{ s}$}
         \label{fig:s1_e_rt1}
     \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/S1_E_single_lane.png}
-        \caption{$E(t)$ voie unique}
-        \label{fig:s1_e_sl}
-    \end{subfigure}
 
-    \vspace{0.4cm}
+    \vspace{0.2cm}
 
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.45\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S1_v0_rt0.png}
-        \caption{$v_0(t)$ avec $\text{rt} = 0\text{ s}$}
+        \caption{$v_0(t)$ avec $\tau=0 \text{ s}$}
         \label{fig:s1_v0_rt0}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.45\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S1_v0_rt1.png}
-        \caption{$v_0(t)$ avec $\text{rt} = 1\text{ s}$}
+        \caption{$v_0(t)$ avec $\tau=1 \text{ s}$}
         \label{fig:s1_v0_rt1}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/S1_v0_single_lane.png}
-        \caption{$v_0(t)$ voie unique}
-        \label{fig:s1_v0_sl}
     \end{subfigure}
     \caption{Évolution de la distance à l'équilibre $E(t)$ et de la vitesse du véhicule $0$ dans le scénario S1.}
     \label{fig:annexe_s1}
 \end{figure}
 
-\subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
+Dans le cas d'un temps de réaction nul ($\tau = 0\text{ s}$), les trois stratégies amortissent la perturbation initiale ($\pm 1\text{ m}$) sans collision, en faisant chuter $E(t)$ sous $0.05$ en moins de $10\text{ s}$ (Figure~\ref{fig:s1_e_rt0}). Concernant la vitesse du véhicule $0$, les stratégies \texttt{dampStopNGo} et \texttt{minBreaks} convergent vers la valeur d'équilibre $2.30\text{ m/s}$ (bien que \texttt{minBreaks} présente de légères oscillations lentement amorties), tandis que \texttt{smoothMaxFlow} se stabilise à $2.07\text{ m/s}$ (Figure~\ref{fig:s1_v0_rt0}, Figure~\ref{fig:tab_22_rt0}).
 
-\subsection{Scénario S2 : Balayage en densité et fronts de Pareto}
+En activant un temps de réaction de $1\text{ s}$ ($\tau = 1\text{ s}$), le décalage temporel effectif rend les trois lois instables. La distance à l'équilibre $E(t)$ croît fortement jusqu'à environ $t = 15\text{ s}$, puis sature sur un plateau ($E \approx 1.60$ pour \texttt{dampStopNGo}, $1.15$ pour \texttt{smoothMaxFlow} et $1.02$ pour \texttt{minBreaks}, Figure~\ref{fig:s1_e_rt1}). Des ondes \textit{stop-and-go} apparaissent, marquées par des arrêts complets périodiques du véhicule $0$ pour les trois stratégies. L'amplitude des oscillations de \texttt{dampStopNGo} est plus violente (avec des pointes à $\approx 7.6\text{ m/s}$), alors que celles de \texttt{minBreaks} et \texttt{smoothMaxFlow} restent limitées à $\approx 3.8\text{ m/s}$ (Figure~\ref{fig:s1_v0_rt1}).
+
+Dans la fenêtre $[300, 600]\text{ s}$ à $\tau = 0\text{ s}$ (Figure~\ref{fig:tab_22_rt0}), les trois lois évitent toute collision ($C = 0$) avec une décélération $D_{99}$ quasi nulle, \texttt{smoothMaxFlow} affichant un débit $Q$ légèrement inférieur ($711.4\text{ véh/h}$ contre $\approx 790\text{ véh/h}$). À l'inverse, le retard $\tau = 1\text{ s}$ (Figure~\ref{fig:tab_22_rt1}) annule la convergence, fait bondir $D_{99}$ ($8.29\text{ m/s}^2$ pour \texttt{dampStopNGo} contre $4.66$ et $3.24\text{ m/s}^2$ pour \texttt{minBreaks} et \texttt{smoothMaxFlow}) et provoque déjà en moyenne $140.9$ collisions avec \texttt{dampStopNGo} ($\text{Min\_gap} = 0.12\text{ m}$), tandis que \texttt{minBreaks} et \texttt{smoothMaxFlow} maintiennent $C = 0$.
 
 \begin{figure}[htbp]
     \centering
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_22_rt0.png}
+        \caption{Scénario S1 ($N = 22$, $\tau = 0\text{ s}$)}
+        \label{fig:tab_22_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_22_rt1.png}
+        \caption{Scénario S1 ($N = 22$, $\tau = 1\text{ s}$)}
+        \label{fig:tab_22_rt1}
+    \end{subfigure}
+    \caption{Synthèse quantitative des métriques de performance pour le scénario S1.}
+    \label{fig:tables_s1}
+\end{figure}
+
+\subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
         \includegraphics[width=\textwidth]{figures/S2_rt0.png}
-        \caption{Métriques selon $N$ ($\text{rt} = 0\text{ s}$)}
+        \caption{Métriques selon $N$ ($\tau=0 \text{ s}$)}
         \label{fig:s2_rt0}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S2_rt1.png}
-        \caption{Métriques selon $N$ ($\text{rt} = 1\text{ s}$)}
+        \caption{Métriques selon $N$ ($\tau=1 \text{ s}$)}
         \label{fig:s2_rt1}
     \end{subfigure}
 
     \vspace{0.4cm}
-
-    \begin{subfigure}[b]{0.48\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/S2_metrics_vs_N.png}
-        \caption{Métriques selon $N$ (référence)}
-        \label{fig:s2_metrics}
-    \end{subfigure}
     \caption{Influence de la densité $N$ sur le débit, les collisions, la décélération et l'équilibre en S2.}
     \label{fig:annexe_s2}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S2_front_pareto_rt0.png}
-        \caption{Front de Pareto ($\text{rt} = 0\text{ s}$)}
+        \caption{Front de Pareto ($\tau=0 \text{ s}$)}
         \label{fig:pareto_rt0}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S2_front_pareto_rt1.png}
-        \caption{Front de Pareto ($\text{rt} = 1\text{ s}$)}
+        \caption{Front de Pareto ($\tau=1 \text{ s}$)}
         \label{fig:pareto_rt1}
     \end{subfigure}
     \caption{Comparaison multicritère (débit $Q$ vs décélération $D_{99}$) selon le temps de réaction.}
     \label{fig:annexe_pareto}
 \end{figure}
 
-\subsection{Réponse au freinage d'urgence (Scénario S3)}
-\subsection{Scénario S3 : Freinage d'urgence}
-
 \begin{figure}[htbp]
     \centering
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_60_rt0.png}
+        \caption{Scénario S2 ($N = 60$, $\tau = 0\text{ s}$)}
+        \label{fig:tab_60_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_60_rt1.png}
+        \caption{Scénario S2 ($N = 60$, $\tau = 1\text{ s}$)}
+        \label{fig:tab_60_rt1}
+    \end{subfigure}
+    \caption{Synthèse quantitative des métriques de performance pour le scénario S2.}
+    \label{fig:tables_s2}
+\end{figure}
+
+\subsection{Réponse au freinage d'urgence (Scénario S3)}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S3_E_rt0.png}
-        \caption{$E(t)$ avec $\text{rt} = 0\text{ s}$}
+        \caption{$E(t)$ avec $\tau=0 \text{ s}$}
         \label{fig:s3_e_rt0}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S3_E_rt1.png}
-        \caption{$E(t)$ avec $\text{rt} = 1\text{ s}$}
+        \caption{$E(t)$ avec $\tau=1 \text{ s}$}
         \label{fig:s3_e_rt1}
     \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/S3_E_single_lane.png}
-        \caption{$E(t)$ voie unique}
-        \label{fig:s3_e_sl}
-    \end{subfigure}
-
+    
     \vspace{0.4cm}
 
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S3_v0_rt0.png}
-        \caption{$v_0(t)$ avec $\text{rt} = 0\text{ s}$}
+        \caption{$v_0(t)$ avec $\tau=0 \text{ s}$}
         \label{fig:s3_v0_rt0}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{figures/S3_v0_rt1.png}
-        \caption{$v_0(t)$ avec $\text{rt} = 1\text{ s}$}
+        \caption{$v_0(t)$ avec $\tau=1 \text{ s}$}
         \label{fig:s3_v0_rt1}
     \end{subfigure}
     \caption{Réponse du trafic au freinage d'urgence ($t = 200\text{ s}$) dans le scénario S3.}
     \label{fig:annexe_s3}
 \end{figure}
 
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_40_rt0.png}
+        \caption{Scénario S3 ($N = 40$, $\tau = 0\text{ s}$)}
+        \label{fig:tab_40_rt0}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/comparaison_table_40_rt1.png}
+        \caption{Scénario S3 ($N = 40$, $\tau = 1\text{ s}$)}
+        \label{fig:tab_40_rt1}
+    \end{subfigure}
+    \caption{Synthèse quantitative des métriques de performance pour le scénario S3.}
+    \label{fig:tables_s3}
+\end{figure}
+
+A (τ = 0s) on observe que la distance a l'equilibre grandit tres vite, mais aussi très peu longtemps avant de se stabiliser dans les 3 scenarios. Elle se voit dabord décroitre avant de s'equilibrer dans le scenario minBrakes. Lorsque le temps de raction monte a ( τ = 1),   
+
 \section{Discussion}\label{sec:discussion}
+\paragraph{S1}
+Pour un temps de réaction nul ($\tau=0$), chaque suiveur réagit de manière instantanée et atténue la perturbation. L'introduction d'un retard $\tau=1$ crée un décalage temporel entre le freinage du leader et la réaction du suiveur : un véhicule qui freine trop tard doit compenser plus brusquement, ce qui amplifie le phénomène \textit{stop-and-go} de proche en proche.
 
-Interprétation des résultats et mise en perspective.
+À $\tau=0 \text{ s}$, la vitesse d'équilibre légèrement inférieure de \texttt{smoothMaxFlow} s'explique par sa structure mathématique, qui intègre déjà un temps de réaction interne $\tau_g$ dans le calcul de sa vitesse de sécurité et impose ainsi une marge plus large, contrairement à \texttt{dampStopNGo}.
 
+Lorsque $\tau=1 \text{ s}$, les trois lois deviennent instables. Toutefois, \texttt{dampStopNGo} génère de grandes oscillations presque deux fois plus violentes que les deux autres stratégies, car sa loi linéaire commande une forte accélération dès que l'espacement s'ouvre. À l'opposé, \texttt{minBreaks} et \texttt{smoothMaxFlow} brident leur relance grâce à leurs mécanismes non linéaires, ce qui réduit l'amplitude des ondes \textit{stop-and-go}.
+
+Cette forte relance ($\approx 7.6\text{ m/s}$) combinée au retard $\tau = 1\text{ s}$ explique aussi les $141$ collisions de \texttt{dampStopNGo} : contrairement aux barrières non linéaires de \texttt{minBreaks} et \texttt{smoothMaxFlow} qui garantissent $C = 0$, sa loi linéaire manque d'un terme répulsif divergent quand $s_n \to 0$ pour freiner à temps.
+
+
+\paragraph{S2}
+Dans le cas sans temps de réaction ($\tau=0 \text{ s}$), toutes les stratégies n'ont aucune collision étant donné que les voitures freinent immédiatement, ce qui implique que les voitures ne roulent pas cet instant de plus occasionnant une collision. Toutefois, la stratégie avec le plus haut débit n'est pas Gipps mais CTH étant donné que le Gipps prend tout de même en compte un tenps de réaction d'une seconde. Par conséquent, si elle était inférieure à 1, elle pourrait dépasser en débit les autres stratégies. 
+\\
+Dans le cas avec temps de réaction ($\tau=1 \text{ s}$), on peut observer que le modèle CTH qui limite les ondes stop \& go maximise le débit des voitures parmis toutes les stratégies tout en étant la pire stratégie à minimiser le nombre de collisions, la distance d'équilibre et la décélération maximale. En effet, la stratégie gère mal les conditions extrêmes qui impliquent un freinage brusque, étant donné que les voitures sont placées aléatoirement.\\
+Le modèle de Gipps et IDM n'ont pas de collisions et on voit très bien leur comportement dans les figures :
+\begin{enumerate}[label={$\bullet$}]
+    \item Pour Gipps, on a le 2e meilleur total de voitures avec une distance d'équilibre supérieure à celle d'IDM, entrant dans les garanties de sécurité de la stratégie.
+    \item Pour IDM, on voit que pour limiter le nombre de freinages brusques, on freine une fois un bon coup pour décélérer progressivement. Ce qui est contre productif dans notre quête de minimisation de décélération maximale. Quoiqu'il permet de ne pas avoir de collisions et qu'il , le modèle minimise la distance d'équilibre et la décélération minimale pour un nombre de voitures qui tend vers l'infini.
+\end{enumerate}
+
+\paragraph{S3}
 \section{Limites}\label{sec:limites}
 
 Limites du modèle et de l'étude.

@@ -114,7 +114,6 @@ class Scenario:
         #_____LANE_MASKS_____
         lanes = []
         if self.single_lane:
-            # Seulement la voie 0 dans le sens direct
             idx = np.flatnonzero((veh["direction"] == +1) & (veh["lane"] == 0))
             lanes.append(idx)
         else:
