@@ -8,20 +8,20 @@ import pandas as pd
 #____STRATEGIES_&_CONSTANTS____
 STRATEGIES = [
     cp.Strategy.dampStopNGo,
-    cp.Strategy.minBreaks,
-    cp.Strategy.maxVelocity,
+    cp.Strategy.minBrakes,
+    cp.Strategy.smoothMaxFlow,
 ]
 
 LABELS = {
     cp.Strategy.dampStopNGo: "dampStopNGo",
-    cp.Strategy.minBreaks:   "minBreaks",
-    cp.Strategy.maxVelocity: "maxVelocity",
+    cp.Strategy.minBrakes:   "minBrakes",
+    cp.Strategy.smoothMaxFlow: "smoothMaxFlow",
 }
 
 STYLES = {
     cp.Strategy.dampStopNGo: ("-",  2.0),
-    cp.Strategy.minBreaks:   ("--", 2.0),
-    cp.Strategy.maxVelocity: (":",  2.3),
+    cp.Strategy.minBrakes:   ("--", 2.0),
+    cp.Strategy.smoothMaxFlow: (":",  2.3),
 }
 
 measures = [
@@ -243,15 +243,15 @@ def comparison_table(res, lane_count,N):
 
     table.auto_set_font_size(False)
     table.set_fontsize(10)
-    table.scale(1.2, 1.8)  
+    table.scale(1.2, 1.8)
 
     for (row, col), cell in table.get_celld().items():
-        if row == 0 or col == -1:  
+        if row == 0 or col == -1:
             cell.set_text_props(weight="bold", color="white")
-            cell.set_facecolor("#2b5c8f")  
-        elif row % 2 == 0:  
+            cell.set_facecolor("#2b5c8f")
+        elif row % 2 == 0:
             cell.set_facecolor("#f2f6fa")
-            
+
     plt.savefig(f"../report/figures/comparaison_table_{N} ", dpi=300, bbox_inches="tight")
     plt.close(fig)
 

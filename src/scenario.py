@@ -18,7 +18,7 @@ class ScenarioType(Enum):
     S3 = "Freinage d'urgence"
 
 class Scenario:
-    def __init__(self, scenario=ScenarioType.S1, single_lane=True, fast=False, rt=0, eps=(0.1, 0.05, 0.01)):
+    def __init__(self, scenario=ScenarioType.S1, single_lane=True, fast=False, tau=0, eps=(0.1, 0.05, 0.01)):
         #_____ATTRIBUTES_&_PARAMS_____
         self.eps           = eps
         self.single_lane   = single_lane
@@ -29,7 +29,7 @@ class Scenario:
         self.veh           = dict()
         self.scenario      = scenario
         self.n_lanes       = 1 if single_lane else 2*cp.N_LANES
-        self.seeds         = list(range(20)) 
+        self.seeds         = list(range(20))
         self.v_equilibre   = cp.VLIM
         self.t_end         = 600
         self.t_w           = 300
@@ -43,8 +43,8 @@ class Scenario:
             "b": 1.5,                               # comfortable deceleration [m/s²]
             "b_leader": 2.0,                        # assumed maximum leader deceleration [m/s²] (Gipps)
             "delta": 4.0,                           # free-flow acceleration exponent (IDM)
-            "tau": 1.0,                             # internal reaction time of Gipps' model [s]
-            "rt": rt,                               # global driver perception delay [s]
+            "tau": tau,                             # global driver perception delay [s]
+            "tau_g": 1.0,                           # internal reaction time of Gipps' model [s]
 
             # --- Simulation state variables and control flags ---
             "viewed_gap": 0,                        # perceived gap at t - rt [m] (updated at each step)
@@ -90,7 +90,7 @@ class Scenario:
                 self.circ_stad      = cp.make_stadium()
                 self.veh[self.N].append(cp.place_vehicles(self.circ_stad, self.N))
                 self.t_w            = 200
-                self.veh[self.N][0]["v"][:] = self.v_equilibre 
+                self.veh[self.N][0]["v"][:] = self.v_equilibre
                 s_e                 = self.circ_stad.L / self.N - cp.VEH_LENGTH
                 self.veh[self.N][0]["v"][:] = max(0.0, min(self.params["v0"],
                                     (s_e - self.params["s0"]) / self.params["T"]))
@@ -146,7 +146,7 @@ class Scenario:
                 params["t"] = t
                 params["direction"] = veh["direction"][indices[0]]
 
-                vision_mask = round(params["rt"] / self.dt)
+                vision_mask = round(params["tau"] / self.dt)
                 index_mask = max(k- 1- vision_mask, 0)
                 params["viewed_gap"] = gaps[lane][index_mask]
                 params["viewed_v"] = speeds[lane][index_mask]
@@ -159,7 +159,7 @@ class Scenario:
                 speeds[lane][k]        = v_new # value after collision
                 accelerations[lane][k] = infos["a_eff"]
                 gaps[lane][k]          = infos["gap"] # value after collision
-                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])  
+                if len(infos["impacts"]) > 0: collisions[lane].extend(infos["impacts"])
 
         return times, positions, speeds, accelerations, gaps, collisions
 
@@ -195,7 +195,7 @@ class Scenario:
 
         #_____CACHE_CHECK_&_LOAD_____
         os.makedirs("cache", exist_ok=True)
-        cache_file = f"cache/{self.scenario.name}_lanes{self.n_lanes}_seeds{len(self.seeds)}_{strategy.name}_rt{self.params['rt']}.pkl"
+        cache_file = f"cache/{self.scenario.name}_lanes{self.n_lanes}_seeds{len(self.seeds)}_{strategy.name}_tau{self.params['tau']}.pkl"
         if not force_recompute and os.path.exists(cache_file): #Chargement instantané si déjà calculé
             with open(cache_file, "rb") as f:
                 self.results = pickle.load(f)
@@ -204,7 +204,7 @@ class Scenario:
             return self.results
 
         #_____PARALLEL_SIMULATION_____
-        times = np.arange(0.0, self.t_end + self.dt, self.dt) 
+        times = np.arange(0.0, self.t_end + self.dt, self.dt)
         self.results = dict()
         for N_veh, vehs in self.veh.items():
             # _____SIMULATION_____
@@ -312,7 +312,7 @@ class Scenario:
         return mean, error_margin
 
 #_____DEPRECATED_/_LEGACY_____
-    @warnings.deprecated("Obsolete: Use visualization.make_comparison_table instead")
+    #@warnings.deprecated("Obsolete: Use visualization.make_comparison_table instead")
     def print_results(self, data):
         """
         [OBSOLETE] Raw console display of metrics.

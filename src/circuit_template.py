@@ -10,8 +10,8 @@ from scipy.integrate import solve_ivp
 #____STRATEGIES_&_CONSTANTS____
 
 class Strategy(Enum):
-    maxVelocity = auto() # max accelleration -> full brakes
-    minBreaks = auto() # keep good distance to leader
+    smoothMaxFlow = auto() # max accelleration -> full brakes
+    minBrakes = auto() # keep good distance to leader
     dampStopNGo = auto() # avoid StopNGo
 
 LANE_WIDTH = 3.5      # largeur d'une voie [m]
@@ -332,29 +332,29 @@ def gipps(gap, v, dv, params):
     a = params["a_max"]
     b = params["b"]
     b_leader = params["b_leader"]
-    tau = params["tau"]
+    tau_g = params["tau_g"]
 
     v_leader = np.maximum(0.0, v + dv)
-    v_free = v + 2.5 * a * tau * (1 - v / v0) * np.sqrt(0.025 + v / v0)
+    v_free = v + 2.5 * a * tau_g * (1 - v / v0) * np.sqrt(0.025 + v / v0)
 
-    radicand = (b * tau) ** 2 + b * (2 * (gap - s0) - v * tau + (v_leader ** 2) / b_leader)
-    v_safe = np.maximum(0.0, -b * tau + np.sqrt(np.maximum(0.0, radicand)))
+    radicand = (b * tau_g) ** 2 + b * (2 * (gap - s0) - v * tau_g + (v_leader ** 2) / b_leader)
+    v_safe = np.maximum(0.0, -b * tau_g + np.sqrt(np.maximum(0.0, radicand)))
 
     v_new = np.minimum(v_free, v_safe)
-    return (v_new - v) / tau
+    return (v_new - v) / tau_g
 
 def acceleration(gap, v, dv, params):
     """Single entry point, called by step : points to the strategy params[“strategy”]"""
     match params.get("strategy"):
         case Strategy.dampStopNGo:
             return cth_lineaire(gap, v, dv, params)
-        case Strategy.minBreaks:
+        case Strategy.minBrakes:
             return idm(gap, v, dv, params)
-        case Strategy.maxVelocity:
+        case Strategy.smoothMaxFlow:
             return gipps(gap, v, dv, params)
         case _:
             raise ValueError('Strategy unknown')
-        
+
 #____TIME-INTEGRATION_&_STEP____
 
 def v_integrer(v, acc, dt, params):
@@ -377,16 +377,18 @@ def v_integrer(v, acc, dt, params):
     dist  = v * t_a + 0.5 * a * t_a**2 + v_new * (dt - t_a)
     return dist, np.clip(v_new, 0.0, VLIM)
 
-def integrer_scipy(gap, v, has, lead_safe, dt, params):
+def integrer_scipy(gap, acc, v, has, lead_safe, dt, params):
     """Integrate [distance traveled, speed] for N vehicles over [0, dt] using solve_ivp"""
     N = len(v)
     forced = params.get("forced", {})
+    delayed = params["tau"] > 0
 
     def xdot(t, x):                                   # x = [distance traveled (N), speed (N)]
         dist, vel = x[:N], x[N:]
         g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
         dvel = np.where(has, vel[lead_safe] - vel, 0.0)
-        a = np.array(acceleration(g, vel, dvel, params), dtype=float)
+        if delayed: a = acc.copy()
+        else: a = np.array(acceleration(g, vel, dvel, params), dtype=float)
         for i, a_i in forced.items():                 # S3: Forced Acceleration
             a[i] = a_i
         a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
@@ -400,7 +402,7 @@ def integrer_scipy(gap, v, has, lead_safe, dt, params):
 
 def step(s, v, dt, circuit, params):
     """A time step dt for ONE line of vehicles (one lane, one direction of traffic).
-    
+
     s, v     : arrays (N,) : positions (increasing in the direction of traffic) and velocities
     Returns s_new, v_new, info where info = dict(
         a_eff   : actual acceleration applied (after saturation, before collision),
@@ -429,9 +431,7 @@ def step(s, v, dt, circuit, params):
     acc = acceleration(g_p, v_p, dv_p, params)
     if params["fast"] == True: dist, v_new = v_integrer(v, acc, dt, params)
     else:
-        dist, v_new = integrer_scipy(gap, v, has, lead_safe, dt, params)
-        a_eff = (v_new - v) / dt
-        sat = a_eff <= -BMAX + 1e-9
+        dist, v_new = integrer_scipy(gap, acc, v, has, lead_safe, dt, params)
 
     a_eff = (v_new - v) / dt
     sat = a_eff <= -BMAX + 1e-9
