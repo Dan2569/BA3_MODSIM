@@ -13,7 +13,7 @@
 \usepackage{csquotes}
 \usepackage[backend=biber, style=alphabetic]{biblatex}
 \geometry{top=1.8cm, bottom=2cm, headheight=0pt, headsep=0pt}
-%\addbibresource{bibliography.bib} %TODO: RAJOUTER LA BIBLIOGRAPHIE
+\addbibresource{bibliography.bib} %TODO: RAJOUTER LA BIBLIOGRAPHIE
 
 
 %% ── Métadonnées (pied de page + PDF) ────────────────────────
@@ -49,17 +49,25 @@
 Chaque conducteur adapte sa vitesse selon celui qui le précède en arbitrant entre sécurité, confort, débit et stabilité, des objectifs contradictoires étudiés via un modèle microscopique de \emph{car-following}.
 Dans ce modèle, pour $n \in \{1,\dots,N\}$ avec $N$ véhicules de longueur $l$ sur un circuit fermé périodique de longueur $L$, de position $x_n$ et de vitesse $v_n = \dot{x}_n$, on notera :
 \begin{equation}
+\begin{aligned}
   \dot{v}_n = f(s_n, v_n, \Delta v_n), \qquad
-  s_n = x_{n-1} - x_n - l, \qquad
-  \Delta v_n = v_{n-1} - v_n
+  s_n = x_{n-1} - x_n - l, \qquad  \\
+  \Delta v_n = v_{n-1} - v_n, \qquad 
+  \dot{v}_n(t) = f\left(s_n(t - \tau),\, v_n(t - \tau),\, \Delta v_n(t - \tau)\right)
+\end{aligned}
 \end{equation}
-où $f$ encode la stratégie de conduite, $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
+où $f$ encode la stratégie de conduite , $s_n$ désigne la distance pare-chocs à pare-chocs au véhicule précédent (le leader $n-1$) et $\Delta v_n$ la vitesse relative. Le système est dit à l'équilibre homogène lorsque chaque véhicule maintient un espacement identique $s_e = \frac{L}{N} - l$ et que tous circulent à la même vitesse constante.
+
+Le modèle de base est donné par~(1.1). Pour tenir compte du temps de réaction $\tau$ (en $\text{s}$) du conducteur, qui perçoit la situation avec un retard, on le remplace par l'équation à retard
+\begin{equation}
+  \dot{v}_n(t) = f\left(s_n(t - \tau),\, v_n(t - \tau),\, \Delta v_n(t - \tau)\right)
+\end{equation}
+qui redonne~(1.1) pour $\tau = 0$. Nous étudions $\tau = 0\,\text{s}$ et $\tau = 1\,\text{s}$.
 
 Les vitesses et accélérations sont bornées ($v_n \in [0, v_{\lim}]$, $\dot{v}_n \in [-b_{\max}, a_{\max}]$), tout chevauchement ($s_n < 0$) étant comptabilisé comme une collision avant replacement à $s_n = 0$. Les EDO couplant positions et vitesses sont intégrées numériquement sur chaque pas $\Delta t = 0{,}1\,\text{s}$ via \texttt{scipy.integrate}.
 
 \subsection{Stratégies de conduite}
-%TODO : A voir si chaque paramètre varie
-Chaque stratégie de conduite est déterministe et dépend uniquement du leader direct, tous les paramètres restant fixes d'un scénario à l'autre.
+Les lois sont des modèles classiques de la littérature ; notre apport est le choix des paramètres fixe et leur comparaison multicritère avec temps de réaction.
 
 \begin{longtable}{|c|l|p{6.2cm}|c|c|}
 \hline
@@ -90,7 +98,7 @@ $a_{\max}$ & Accélération maximale & Accélération maximale du modèle (non u
 $b$ & Décélération & Décélération de confort (IDM) ou supposée du suiveur (Gipps) ; non utilisé dans \texttt{dampStopNGo}. & 1,5 & m/s$^2$ \\
 \hline
 \end{longtable}
-
+vd = 7 m/s a été fixée après expérimentation et est identique pour tous les scénarios et toutes les stratégies.
 \paragraph{Amortissement (\texttt{dampStopNGo}) :}
 Dans l'objectif de réduire les oscillations de vitesse, le modèle CTH linéaire (\emph{Constant Time Headway}) calcule l'accélération du véhicule $n$ comme le minimum entre l'accélération libre et l'accélération de suivi :
 
@@ -127,7 +135,7 @@ Enfin, le modèle de Gipps calcule la vitesse future du véhicule $n$ en fonctio
 
 où $b_{\text{leader}} = 2{,}0\,\text{m/s}^2$ correspond à la décélération supposée du véhicule précédent dans le calcul de la vitesse de sécurité, $\tau_g = 1{,}0\,\text{s}$ désigne l'intervalle de décision interne du modèle, $v_{n,\text{libre}}$ (en $\text{m/s}$) représente la vitesse libre atteignable sans contrainte liée au véhicule précédent, $v_{n,\text{sûre}}$ (en $\text{m/s}$) est la vitesse sûre maximale respectant la contrainte de sécurité vis-à-vis du leader, et $v_n(t+\tau_g)$ (en $\text{m/s}$) indique la vitesse future calculée après l'intervalle de décision $\tau_g$. Ce modèle vise le débit maximal compatible avec une distance d'arrêt garantie sur l'horizon $\tau$, ce qui le rend plus prudent en régime dense et sensible au choix de ce paramètre.
 
-% TODO : Tableau récapitulatif des paramètres fixes (symbole, signification, unité, valeur) + justification du calibrage
+
 
 \subsection{Protocole et critères d'évaluation}
 Trois scénarios évaluent les stratégies :
@@ -139,7 +147,7 @@ Trois scénarios évaluent les stratégies :
 %TODO : Voir la fênetre supp pour S3 dans le code
 Chaque simulation dure $t_{\text{end}} = 600\,\text{s}$ avec une fenêtre de mesure $[300, 600]\,\text{s}$ pour le régime stationnaire (complétée par $[190, 350]\,\text{s}$ sur \textbf{S3} pour analyser les effets transitoires du freinage), moyennée sur 20 graines aléatoires avec un intervalle de confiance à $95\,\%$.
 
-Quatre critères mesurent les performances : le \textbf{débit} $Q = \frac{N}{L}\bar{v}$ sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
+Quatre critères mesurent les performances : le \textbf{débit} sur la fenêtre stationnaire, le nombre cumulé de \textbf{collisions} $C$ ($s_n < 0$), la \textbf{décélération} maximale $D_{\max}$ et son $99^{\text{e}}$ centile $D_{99}$, ainsi que la \textbf{distance à l'équilibre} $E(t)$ et le \textbf{temps de convergence} $t_\epsilon$ requis pour repasser durablement sous un seuil $\epsilon$.
 
 \section{Résultats}\label{sec:resultats}
 L'ensemble des figures et tableaux de synthèse est regroupé en annexe (Annexes~\ref{app:s1}, \ref{app:s2} et~\ref{app:s3}) ; le texte y renvoie au fil de l'analyse.
@@ -149,17 +157,17 @@ Pour un temps de réaction nul ($\tau = 0\text{ s}$), les trois stratégies amor
 
 Avec un temps de réaction de $1\text{ s}$ ($\tau = 1\text{ s}$), le décalage temporel rend les trois lois instables : $E(t)$ croît jusqu'à $t \approx 15\text{ s}$ puis sature sur un plateau ($E \approx 1{,}60$ pour \texttt{dampStopNGo}, $1{,}15$ pour \texttt{smoothMaxFlow} et $1{,}02$ pour \texttt{minBreaks}, Figure~\ref{fig:s1_e_rt1}). Des ondes \emph{stop-and-go} provoquent des arrêts périodiques du véhicule $0$, nettement plus violents pour \texttt{dampStopNGo} (pointes à $\approx 7{,}6\text{ m/s}$ contre $\approx 3{,}8\text{ m/s}$, Figure~\ref{fig:s1_v0_rt1}). Sur la fenêtre $[300, 600]\text{ s}$ (Figure~\ref{fig:tab_22_rt1}), $D_{99}$ bondit à $8{,}29\text{ m/s}^2$ pour \texttt{dampStopNGo} (contre $4{,}66$ et $3{,}24\text{ m/s}^2$) et engendre en moyenne $140{,}9$ collisions ($\text{Min\_gap} = 0{,}12\text{ m}$), tandis que \texttt{minBreaks} et \texttt{smoothMaxFlow} maintiennent $C = 0$.
 
+
 \subsection{Diagramme fondamental et régimes de densité (Scénario S2)}
-L'influence de la densité $N$ est présentée aux Figures~\ref{fig:s2_rt0} et~\ref{fig:s2_rt1}, les fronts de Pareto aux Figures~\ref{fig:pareto_rt0} et~\ref{fig:pareto_rt1}, et les métriques pour $N = 60$ aux Figures~\ref{fig:tab_60_rt0} et~\ref{fig:tab_60_rt1}.
+
+Pour $\tau = 0\,\text{s}$ (Figure~\ref{fig:s2_rt0}), le débit augmente puis diminue avec la densité. CTH obtient le débit le plus élevé, suivi d'IDM et de Gipps. Aucune collision n'est observée. IDM présente toutefois des décélérations et des écarts à l'équilibre plus importants à certaines densités.
+
+Pour $\tau = 1\,\text{s}$ (Figure~\ref{fig:s2_rt1}), CTH conserve un débit élevé, mais devient instable aux fortes densités ($N \geq 80$). Le nombre de collisions atteint environ 4\,000, tandis que $D_{99}$ approche $8\,\text{m/s}^2$ et $\bar{E}$ atteint environ $2{,}7$. IDM et Gipps ne présentent aucune collision et maintiennent des valeurs plus faibles pour ces deux métriques. Les fronts de Pareto illustrent également ce compromis entre débit et décélération (Figure~\ref{fig:annexe_pareto}).
 
 \subsection{Réponse au freinage d'urgence (Scénario S3)}
-À $\tau_r = 0$~s, pendant les trois secondes de freinage, les trois stratégies ont un comportement similaire (figures~\ref{fig:s3_e_rt0} et~\ref{fig:s3_v0_min_rt0}). La distance à l'équilibre, nulle avant le freinage, bondit à environ $0{,}5$, chute ensuite de plus de la moitié, puis remonte fortement. C'est là que les comportements divergent.
-\newline\texttt{dampStopNGo} atteint son maximum juste après le freinage, puis décroît pendant une quinzaine de secondes avant de se stabiliser. On voit aussi que la vitesse minimale selon le rang remonte fortement, et bien plus vite que pour les deux autres stratégies : le système revient à $7$~m/s dès la cinquième voiture.
-\newline\texttt{smoothMaxFlow}, quant à elle, voit sa distance à l'équilibre remonter jusqu'à environ $0{,}46$ en l'espace de $10$~s, puis se stabiliser dans cette zone. Cette stratégie est plus prudente : la courbe de vitesse selon le rang montre une pente plus douce, et le système ne retrouve sa vitesse d'avant freinage qu'après $18$ voitures.
-\newline\texttt{minBrakes} atteint son maximum à peu près en même temps que \texttt{smoothMaxFlow} mais, contrairement à celle-ci, continue ensuite de décroître. La figure~\ref{fig:s3_v0_min_rt0} montre que son comportement se situe entre ceux des deux premières stratégies ; elle se rapproche doucement de sa vitesse initiale entre la $8^{\text{e}}$ et la $15^{\text{e}}$ voiture.
+À $\tau = 0$~s, les trois stratégies se comportent de la même façon pendant le freinage (figures~\ref{fig:s3_e_rt0} et~\ref{fig:s3_v0_min_rt0}) : $E$, nulle au départ, bondit à environ $0{,}5$, chute de moitié, puis remonte. Elles divergent ensuite. \texttt{dampStopNGo} culmine dès la reprise puis se stabilise vers $0{,}27$ ; c'est elle qui amortit l'onde le plus vite ($7$~m/s retrouvés dès la $5^{\text{e}}$ voiture). \texttt{smoothMaxFlow} remonte jusqu'à $0{,}46$ en $10$~s et y reste ; plus prudente, elle ne retrouve $v_d$ qu'après $18$ voitures. \texttt{minBrakes}, intermédiaire en vitesse, est la seule dont $E$ continue de décroître après son maximum.
 
-À $\tau_r = 1$~s (figures~\ref{fig:s3_e_rt1} et~\ref{fig:s3_v0_min_rt1}), l'onde de freinage s'amplifie pour \texttt{dampStopNGo} et \texttt{minBrakes} : les $40$ véhicules s'arrêtent et l'onde fait un tour complet du circuit avant d'être absorbée vers $t \approx 290$~s. Leur $E$ redescend ensuite sous $0{,}1$. \texttt{smoothMaxFlow} n'immobilise que deux véhicules ; sa vitesse minimale remonte progressivement le long de la file, mais $E$ reste bloqué vers $0{,}45$. Aucune collision n'est observée.
-(Les métriques de synthèse pour $N = 40$ sont données aux Figures~\ref{fig:tab_40_rt0} et~\ref{fig:tab_40_rt1}.)
+À $\tau = 1$~s (figures~\ref{fig:s3_e_rt1} et~\ref{fig:s3_v0_min_rt1}), l'onde de freinage s'amplifie pour \texttt{dampStopNGo} et \texttt{minBrakes} : les $40$ véhicules s'arrêtent et l'onde fait un tour complet du circuit avant d'être absorbée vers $t \approx 290$~s. Leur $E$ redescend ensuite sous $0{,}1$. \texttt{smoothMaxFlow} n'immobilise que deux véhicules ; sa vitesse minimale remonte progressivement le long de la file, mais $E$ reste bloqué vers $0{,}45$. Aucune collision n'est observée.
 
 \section{Discussion}\label{sec:discussion}
 \paragraph{S1}
@@ -167,19 +175,23 @@ Pour $\tau = 0\text{ s}$, chaque suiveur réagit instantanément et amortit rapi
 
 Pour $\tau = 1\text{ s}$, le suiveur réagit avec retard au freinage du leader et doit compenser plus brusquement, ce qui amplifie le \emph{stop-and-go} et rend les trois lois instables. \texttt{dampStopNGo} oscille presque deux fois plus fort, car sa loi linéaire commande une forte relance dès que l'espacement s'ouvre. Sans terme répulsif divergent lorsque $s_n \to 0$, cette relance provoque des collisions que les barrières non linéaires de \texttt{minBreaks} et \texttt{smoothMaxFlow} évitent (Figures~\ref{fig:s1_v0_rt1} et~\ref{fig:tab_22_rt1}).
 
-
 \paragraph{S2}
-Dans le cas sans temps de réaction ($\tau=0 \text{ s}$), toutes les stratégies n'ont aucune collision étant donné que les voitures freinent immédiatement, ce qui implique que les voitures ne roulent pas cet instant de plus occasionnant une collision (Figures~\ref{fig:s2_rt0} et~\ref{fig:tab_60_rt0}). Toutefois, la stratégie avec le plus haut débit n'est pas Gipps mais CTH étant donné que le Gipps prend tout de même en compte un tenps de réaction d'une seconde (Figure~\ref{fig:pareto_rt0}). Par conséquent, si elle était inférieure à 1, elle pourrait dépasser en débit les autres stratégies. 
-\\
-Dans le cas avec temps de réaction ($\tau=1 \text{ s}$), on peut observer que le modèle CTH qui limite les ondes stop \& go maximise le débit des voitures parmis toutes les stratégies tout en étant la pire stratégie à minimiser le nombre de collisions, la distance d'équilibre et la décélération maximale (Figures~\ref{fig:s2_rt1} et~\ref{fig:pareto_rt1}). En effet, la stratégie gère mal les conditions extrêmes qui impliquent un freinage brusque, étant donné que les voitures sont placées aléatoirement.\\
-Le modèle de Gipps et IDM n'ont pas de collisions et on voit très bien leur comportement dans les figures (Figures~\ref{fig:s2_rt1} et~\ref{fig:tab_60_rt1}) :
-\begin{enumerate}[label={$\bullet$}]
-    \item Pour Gipps, on a le 2e meilleur total de voitures avec une distance d'équilibre supérieure à celle d'IDM, entrant dans les garanties de sécurité de la stratégie.
-    \item Pour IDM, on voit que pour limiter le nombre de freinages brusques, on freine une fois un bon coup pour décélérer progressivement. Ce qui est contre productif dans notre quête de minimisation de décélération maximale. Quoiqu'il permet de ne pas avoir de collisions et qu'il , le modèle minimise la distance d'équilibre et la décélération minimale pour un nombre de voitures qui tend vers l'infini.
-\end{enumerate}
+
+Pour $\tau = 0\,\text{s}$, CTH offre le meilleur débit sans provoquer de collisions (Figure~\ref{fig:s2_rt0}). Gipps présente un débit inférieur, notamment en raison de son temps de réaction interne $\tau_g=1\,\text{s}$. IDM présente quant à lui des décélérations plus importantes à certaines densités.
+
+Pour $\tau = 1\,\text{s}$, le retard déstabilise fortement CTH. Contrairement à IDM, qui possède un terme répulsif $(s_n^*/s_n)^2$, et à Gipps, qui impose une vitesse de sécurité, sa loi linéaire ne renforce pas suffisamment le freinage lorsque l'espacement devient faible. Cela explique la multiplication des collisions et l'augmentation de $D_{99}$ et $\bar{E}$ (Figure~\ref{fig:s2_rt1}).
+
+Le débit élevé de CTH doit toutefois être nuancé : le simulateur replace les véhicules après une collision sans interrompre la circulation, ce qui maintient artificiellement le flux. IDM et Gipps offrent ainsi un comportement plus robuste lorsque le temps de réaction augmente.
 
 \paragraph{S3}
 Aucune stratégie ne provoque de collision en S3. Les différences portent sur la manière dont la perturbation est absorbée. 
+
+À ($\tau=0 \text{ s}$), le palteau observé pour les stratégies \texttt{dampStopNGo} et \texttt{smoothMaxFlow} montre aucune instabilité. Comme $s_e$ dépasse leur gap désiré ($s_0 + v_d T$), tous les véhicules roulent à $v_d$ et aucune force ne les ramène vers un espacement uniforme : les gaps restent figés dans l'état laissé par la perturbation les gaps restent figés. Le plateau de E est donc un état stationnaire non homogène (tous à $v_d$, gaps inégaux), pas un retour à l'équilibre. \texttt{minBrakes} elle conserve un terme d'interaction $(s^*/s)^2$, encore actif à $19$~m, qui égalise lentement les gaps. Elle est la seule stratégie qui revient à l'équilibre. Par contre elle montre donc une propagation à longue portée : la perturbation, faible, atteint toute la file. \texttt{dampStopNGo} amortit l'onde le plus vite (vitesse $v_d$ retrouvée dès le cinquième suiveur), ce qui correspond bien a son objectif.
+
+
+À ($\tau=1 \text{ s}$), le classement s'inverse. \texttt{dampStopNGo} et \texttt{minBrakes} amplifient l'onde et les $40$ véhicules s'arrêtent. Leur $E$ redescend tout de même rapidement une fois l'onde absorbée. \textit{smoothMaxFlow}, dont la formulation intègre une marge de réaction $\tau_g = 1$~s, n'immobilise que deux véhicules, comme prévu elle réagit mieux que les autres lorsque le temps de récation n'est pas immédiat. 
+
+
 \section{Limites}\label{sec:limites}
 Dans le modèle étudié, les courbures et les virages ne sont pas pris en compte, et aucun changement de voie n'est modélisé sur ce circuit fermé à voie unique où la seule information disponible provient du leader direct. Par ailleurs, tous les véhicules appliquent exactement la même stratégie avec des paramètres identiques, ce qui exclut la variabilité inter-conducteurs et les situations de trafic mixte. Enfin, les collisions sont traitées par un replacement numérique artificiel à $s_n = 0$ afin de poursuivre l'exécution, ne reflétant pas l'immobilisation réelle des véhicules lors d'un accident.
 
@@ -187,9 +199,7 @@ L'étude ne testant que deux valeurs discrètes du temps de réaction ($\tau = 0
 
  
 
-%% ── Bibliographie ───────────────────────────────────────────
-\nocite{*}  % à retirer une fois que vous citez avec \cite{...}
-\printbibliography[heading=bibintoc, title={Bibliographie}]
+
 
 %% ── Annexes ─────────────────────────────────────────────────
 \clearpage
@@ -369,5 +379,9 @@ L'étude ne testant que deux valeurs discrètes du temps de réaction ($\tau = 0
     \caption{Synthèse quantitative des métriques de performance pour le scénario S3.}
     \label{fig:tables_s3}
 \end{figure}
+
+%% ── Bibliographie ───────────────────────────────────────────
+\nocite{*}  % à retirer une fois que vous citez avec \cite{...}
+\printbibliography[heading=bibintoc, title={Bibliographie}]
 
 \end{document}
