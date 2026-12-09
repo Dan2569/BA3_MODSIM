@@ -204,7 +204,7 @@ def pareto_front(results_by_strat, lane=0):
     plt.close(fig)
 
 #____COMPARISON-TABLE____
-def comparison_table(res, lane_count,N):
+def comparison_table(res, lane_count,N,rt=0):
     data                    = dict()
     for strat_name , res in res.items():
         collection          =  []
@@ -251,8 +251,11 @@ def comparison_table(res, lane_count,N):
             cell.set_facecolor("#2b5c8f")
         elif row % 2 == 0:
             cell.set_facecolor("#f2f6fa")
+    if rt == 1:
+        plt.savefig(f"../report/figures/comparaison_table_{N}_rt1", dpi=300, bbox_inches="tight")
+    else:
+        plt.savefig(f"../report/figures/comparaison_table_{N}_rt0", dpi=300, bbox_inches="tight")
 
-    plt.savefig(f"../report/figures/comparaison_table_{N} ", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
