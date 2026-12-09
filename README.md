@@ -15,7 +15,9 @@ Simulation microscopique de trafic (*car-following*) sur circuit fermé comparan
 * **`report/`** : rédaction et compilation du rapport
   * `main.tex` / `bibliography.bib` / `ulb-template.sty` / `Makefile` : sources LaTeX, bibliographie et compilation
   * `figures/` : graphiques et tableaux exportés pour le rapport
-* **`docs/`** : énoncé et documentation de référence (`INFOF305_projet_26_27-9.pdf`)
+* **`docs/`** : 
+    * `INFOF305_projet_26_27-9.pdf` : énoncé et documentation de référence
+    * `rapport_final` : rapport du projet de modélisation et simulation
 * **`requirements.txt`** : dépendances Python du projet
 ## Installation 
 
