@@ -142,33 +142,24 @@ def plot_s3_E(sc, results_by_strat):
     plt.show()
     plt.close(fig)
 
-def plot_s3_v0(sc, results_by_strat):
-    N_s3 = sc.N
-    sc3 = sc
-    fig, ax = plt.subplots(figsize=(12, 4.5))
-    t3 = np.arange(0.0, sc3.t_end + sc3.dt, sc3.dt)
+def plot_s3_v_min(sc):
+    t = np.arange(0.0, sc.t_end + sc.dt, sc.dt)
+    fig, ax = plt.subplots(figsize=(9, 4))
     for strat in STRATEGIES:
         ls, lw = STYLES[strat]
-        res = results_by_strat[strat]
-
-        # Vitesse du véhicule 0 (celui qui freine d'urgence à t = 200 s)
-        key = (strat, N_s3)
-        if key not in sc3.v_hist:
-            _, _, spd0, _, _, _ = sc3._run_single_seed(sc3.veh[N_s3][0], t3, N_s3, strat)
-            v = spd0[0]
-        else:
-            v = sc3.v_hist[key][0]
-        ax.plot(t3, v[:, 0], ls=ls, lw=lw, label=LABELS[strat])
-    ax.axvline(sc3.t_w, color="k", ls="-.", lw=1.2, label="$t_w$ (début mesure)")
-    ax.set_xlim(190, 350)
-    ax.set_xlabel("t [s]")
-    ax.set_ylabel("v [m/s]")
-    ax.set_title("Évolution de la vitesse du véhicule 0 par rapport au temps (freineur)")
-    ax.legend()
-    ax.grid(True)
+        _, pos, spd, _, _, _ = sc._run_single_seed(sc.veh[sc.N][0], t, sc.N, strat)
+        idx = list(np.argsort(pos[0][0]))                     # véhicules triés par position initiale
+        i0  = idx.index(0)                                    # place du freineur
+        followers = [idx[(i0 - r) % sc.N] for r in range(1, sc.N)]   # rang 1 = juste derrière
+        v = spd[0][t >= 200]
+        vmin = [v[:, n].min() for n in followers]
+        ax.plot(range(1, sc.N), vmin, ls=ls, lw=lw, marker="o", ms=3, label=LABELS[strat])
+    ax.set_xlabel("Rang derrière le véhicule freineur")
+    ax.set_ylabel("$v_{\\min}$ après freinage [m/s]")
+    ax.set_title("Propagation de l'onde de freinage (S3)")
+    ax.legend(); ax.grid(True)
     plt.tight_layout()
-    plt.show()
-    plt.close(fig)
+    plt.show(); plt.close(fig)
 
 
 def _pareto(pts):
