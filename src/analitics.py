@@ -1,0 +1,255 @@
+import circuit_template as cp
+from scenario import Scenario, ScenarioType
+import matplotlib.pyplot as plt
+import numpy as np
+from pathlib import Path
+import pandas as pd
+
+#____STRATEGIES_&_CONSTANTS____
+STRATEGIES = [
+    cp.Strategy.dampStopNGo,
+    cp.Strategy.minBrakes,
+    cp.Strategy.smoothMaxFlow,
+]
+
+LABELS = {
+    cp.Strategy.dampStopNGo: "dampStopNGo",
+    cp.Strategy.minBrakes:   "minBrakes",
+    cp.Strategy.smoothMaxFlow: "smoothMaxFlow",
+}
+
+STYLES = {
+    cp.Strategy.dampStopNGo: ("-",  2.0),
+    cp.Strategy.minBrakes:   ("--", 2.0),
+    cp.Strategy.smoothMaxFlow: (":",  2.3),
+}
+
+measures = [
+    ("Q (débit) [véh/h]", "Q"),
+    ("C (collisions) [-]", "C"),
+    ("V_impact (vitesse d'impact) [m/s]", "V_impact"),
+    ("D_max (décélération maximale) [m/s²]", "D_max"),
+    ("D_99 (décélération 99e centile) [m/s²]", "D_99"),
+    ("sat (taux de saturation) [-]", "sat"),
+    ("E_bar (distance moyenne à l'équilibre) [-]", "E_bar"),
+    ("Min_gap (espacement minimal) [m]", "Min_gap"),
+    ("t_eps_0.1 (temps de convergence, ε = 0.1) [s]", "t_eps_0.1"),
+    ("conv_rate_0.1 (taux de convergence, ε = 0.1) [-]", "conv_rate_0.1"),
+    ("t_eps_0.05 (temps de convergence, ε = 0.05) [s]", "t_eps_0.05"),
+    ("conv_rate_0.05 (taux de convergence, ε = 0.05) [-]", "conv_rate_0.05"),
+    ("t_eps_0.01 (temps de convergence, ε = 0.01) [s]", "t_eps_0.01"),
+    ("conv_rate_0.01 (taux de convergence, ε = 0.01) [-]", "conv_rate_0.01"),
+]
+
+
+
+#____GRAPHIQUES S1____
+def plot_s1_E(sc, results_by_strat):
+    sc1 = sc
+    t1 = np.arange(0.0, sc1.t_end + sc1.dt, sc1.dt)
+    N_s1 = sc1.N
+
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+
+
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        res = results_by_strat[strat]
+        # E(t) moyen + IC 95%
+        mean_E, err_E = res[N_s1]["E_t"]
+        ax.plot(t1, mean_E[0], ls=ls, lw=lw, label=LABELS[strat])
+        ax.fill_between(t1, mean_E[0] - err_E[0], mean_E[0] + err_E[0], alpha=0.18)
+
+    ax.set_xlim(0, 60)
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("E(t)")
+    ax.set_title("Évolution de la distance à l'équilibre E(t) par rapport au temps")
+    ax.legend()
+    ax.grid(True)
+    plt.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+def plot_s1_v0(sc, results_by_strat):
+    sc1 = sc
+    t1 = np.arange(0.0, sc1.t_end + sc1.dt, sc1.dt)
+    N_s1 = sc1.N
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        key = (strat, N_s1)
+        if key not in sc1.v_hist:
+            _, _, spd0, _, _, _ = sc1._run_single_seed(sc1.veh[N_s1][0], t1, N_s1, strat)
+            v = spd0[0]
+        else:
+            v = sc1.v_hist[key][0]
+        ax.plot(t1, v[:, 0], ls=ls, lw=lw, label=LABELS[strat])
+
+    ax.axvline(sc1.t_w, color="k", ls="-.", lw=1.2, label="$t_w$ (début mesure)")
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("v [m/s]")
+    ax.set_title("Évolution de la vitesse du véhicule 0 (seed 0) en S1 par rapport au temps")
+    ax.legend()
+    ax.grid(True)
+    plt.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+#____GRAPHIQUE_S2____
+def plot_Q_C_D99_E_on_N(results_by_strat, lane=0):
+    keys = [("Q", "Q [veh/h]"), ("C", "Collisions C"), ("D_99", "D99 [m/s²]"), ("E_bar", "Ē")]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7), sharex=True)
+    for ax, (key, label) in zip(axes.flat, keys):
+        for strat in STRATEGIES:
+            by_N = results_by_strat[strat]
+            Ns   = np.array(sorted(by_N))
+            mean = np.array([by_N[N][key][0][lane] for N in Ns])
+            err  = np.array([by_N[N][key][1][lane] for N in Ns])
+            ls, lw = STYLES[strat]
+            ax.plot(Ns, mean, ls=ls, lw=lw, marker="o", ms=3, label=LABELS[strat])
+            ax.fill_between(Ns, mean - err, mean + err, alpha=0.2)
+        ax.set_ylabel(label); ax.grid(True)
+    for ax in axes[1]: ax.set_xlabel("N (véhicules)")
+    axes[0, 0].legend()
+    fig.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+#____GRAPHIQUES S3____
+def plot_s3_E(sc, results_by_strat):
+    N_s3 = sc.N
+    sc3 = sc
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    t3 = np.arange(0.0, sc3.t_end + sc3.dt, sc3.dt)
+
+
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        res = results_by_strat[strat]
+        # E(t) moyen + IC 95%
+        mean_E, err_E = res[N_s3]["E_t"]
+        ax.plot(t3, mean_E[0], ls=ls, lw=lw, label=LABELS[strat])
+        ax.fill_between(t3, mean_E[0] - err_E[0], mean_E[0] + err_E[0], alpha=0.18)
+
+    ax.axvspan(200, 203, color="gray", alpha=0.25, label="Freinage forcé (3 s)")
+    ax.set_xlim(190, 350)
+    ax.set_xlabel("t [s]")
+    ax.set_ylabel("E(t)")
+    ax.set_title("Évolution de la distance à l'équilibre E(t) par rapport au temps après freinage")
+    ax.legend()
+    ax.grid(True)
+    plt.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+def plot_s3_v_min(sc):
+    t = np.arange(0.0, sc.t_end + sc.dt, sc.dt)
+    fig, ax = plt.subplots(figsize=(9, 4))
+    for strat in STRATEGIES:
+        ls, lw = STYLES[strat]
+        _, pos, spd, _, _, _ = sc._run_single_seed(sc.veh[sc.N][0], t, sc.N, strat)
+        idx = list(np.argsort(pos[0][0]))                     # véhicules triés par position initiale
+        i0  = idx.index(0)                                    # place du freineur
+        followers = [idx[(i0 - r) % sc.N] for r in range(1, sc.N)]   # rang 1 = juste derrière
+        v = spd[0][t >= 200]
+        vmin = [v[:, n].min() for n in followers]
+        ax.plot(range(1, sc.N), vmin, ls=ls, lw=lw, marker="o", ms=3, label=LABELS[strat])
+    ax.set_xlabel("Rang derrière le véhicule freineur")
+    ax.set_ylabel("$v_{\\min}$ après freinage [m/s]")
+    ax.set_title("Propagation de l'onde de freinage (S3)")
+    ax.legend(); ax.grid(True)
+    plt.tight_layout()
+    plt.show(); plt.close(fig)
+
+
+def _pareto(pts):
+    front, best = [], np.inf
+    for q, d in sorted(pts, reverse=True):
+        if d < best:
+            front.append((q, d)); best = d
+    return front
+
+def pareto_front(results_by_strat, lane=0):
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    COLORS = {s: f"C{i}" for i, s in enumerate(STRATEGIES)}
+    pts = []
+    for strat in STRATEGIES:
+        by_N = results_by_strat[strat]
+        Ns   = sorted(by_N)
+        q    = np.array([by_N[N]["Q"][0][lane]    for N in Ns])
+        d    = np.array([by_N[N]["D_99"][0][lane] for N in Ns])
+        c    = np.array([by_N[N]["C"][0][lane]    for N in Ns]) > 0
+        ax.plot(q, d, "-", color=COLORS[strat], lw=1, alpha=0.5)
+        ax.scatter(q[~c], d[~c], color=COLORS[strat], s=40, label=LABELS[strat])
+        ax.scatter(q[c], d[c], facecolors="none", edgecolors=COLORS[strat], s=40)
+        pts += list(zip(q[~c], d[~c]))
+
+    ax.plot(*zip(*_pareto(pts)), "k--", lw=1.2, label="Front de Pareto (sans collision)")
+    ax.scatter([], [], facecolors="none", edgecolors="gray", label="creux si collisions")
+    ax.set_xlabel("Débit Q [véh/h]")
+    ax.set_ylabel("D99 [m/s²]")
+    ax.set_title("Front de Pareto des 3 stratégies (S2, un point par densité N)")
+    ax.legend(fontsize=8); ax.grid(True)
+    plt.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+#____COMPARISON-TABLE____
+def comparison_table(res, lane_count,N,rt=0):
+    data                    = dict()
+    for strat_name , res in res.items():
+        collection          =  []
+        for _,key in measures:
+            if key not in res[N]:
+                collection.append("-")
+            else:
+                moy,err         = res[N][key][0][lane_count], res[N][key][1][lane_count]
+            if np.isnan(moy):
+                collection.append("-")
+            else:
+                collection.append(f"{moy:.3f} \u00b1 {err:.3f}")
+
+
+        data[strat_name]    = collection
+
+    df = pd.DataFrame(data)
+    df.index                = [name for name,key in measures]
+    fig, ax = plt.subplots(
+        figsize=(len(df.columns) * 2.5 + 2, len(df) * 0.5 + 1.5)
+    )
+    ax.axis("off")  # Cache les axes X et Y
+
+    ax.set_title(
+        f"Comparaison des stratégies {N}", fontsize=14, fontweight="bold", pad=15
+    )
+
+    table = ax.table(
+        cellText=df.values,
+        colLabels=df.columns,
+        rowLabels=df.index,
+        cellLoc="center",
+        rowLoc="center",
+        loc="center",
+    )
+
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1.2, 1.8)
+
+    for (row, col), cell in table.get_celld().items():
+        if row == 0 or col == -1:
+            cell.set_text_props(weight="bold", color="white")
+            cell.set_facecolor("#2b5c8f")
+        elif row % 2 == 0:
+            cell.set_facecolor("#f2f6fa")
+            
+    out = Path("../report/figures")
+    out.mkdir(parents=True, exist_ok=True)
+    if rt == 1:
+        plt.savefig(f"../report/figures/comparaison_table_{N}_rt1", dpi=300, bbox_inches="tight")
+    else:
+        plt.savefig(f"../report/figures/comparaison_table_{N}_rt0", dpi=300, bbox_inches="tight")
+
+    plt.close(fig)
+
+

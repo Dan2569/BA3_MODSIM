@@ -1,9 +1,18 @@
 import numpy as np
+from enum import Enum, auto
 import matplotlib.pyplot as plt
+import pandas as pd
 from matplotlib.patches import PathPatch, Polygon
 from matplotlib.path import Path
 from scipy.interpolate import splev, splprep
-import pandas as pd
+from scipy.integrate import solve_ivp
+
+#____STRATEGIES_&_CONSTANTS____
+
+class Strategy(Enum):
+    smoothMaxFlow = auto() # max accelleration -> full brakes
+    minBrakes = auto() # keep good distance to leader
+    dampStopNGo = auto() # avoid StopNGo
 
 LANE_WIDTH = 3.5      # largeur d'une voie [m]
 MEDIAN_WIDTH = 3.0    # largeur du terre-plein central [m]
@@ -11,9 +20,13 @@ N_LANES = 2           # nombre de voies par sens
 VEH_LENGTH = 5.0      # longueur d'un véhicule [m]
 VEH_WIDTH = 1.9       # largeur d'un véhicule [m]
 
+
+BMAX, AMAX, VLIM = 9.0, 3.0, 30.0
+GAP_LIBRE = 1e6     # gap fictif quand il n'y a pas de leader
+CONTACT_EPS = 0.1   # [m] gap sous lequel un suiveur est déjà en contact avec son leader (pas de nouvelle collision)
+
 # demi-largeur totale de la route (de l'axe jusqu'au bord extérieur)
 HALF_ROAD = MEDIAN_WIDTH / 2 + N_LANES * LANE_WIDTH
-
 
 def lane_offset(direction, lane):
     """Décalage latéral (signé) du centre d'une voie par rapport à l'axe du circuit."""
@@ -75,7 +88,6 @@ def make_circle(length=600.0):
     t = np.linspace(0, 2 * np.pi, 200, endpoint=False)
     points = np.c_[R * np.cos(t), R * np.sin(t)]
     return Circuit(points)
-
 
 def make_stadium(straight=300.0, radius=60.0):
     t = np.linspace(-np.pi / 2, np.pi / 2, 40, endpoint=False)
@@ -157,7 +169,6 @@ def band_path(circuit, d_in, d_out, k):
     verts = np.vstack([np.c_[x_ext, y_ext], [[x_ext[0], y_ext[0]]], np.c_[x_int[::-1], y_int[::-1]], [[x_int[-1], y_int[-1]]]])
     codes = ([Path.MOVETO] + [Path.LINETO] * (len(s) - 1) + [Path.CLOSEPOLY]) * 2
     return Path(verts, codes)
-
 
 def draw_road(ax, circuit, k):
     s = circuit.s_grid
@@ -254,7 +265,6 @@ def plot_state(circuit, veh, color_by="direction", v_max=30.0, ax=None, title=""
         ax.autoscale_view()
     return ax
 
-
 def zoom_box(circuit, s, half_width=60.0):
     """Fenêtre carrée (x0, x1, y0, y1) centrée sur l'abscisse s."""
     x, y = circuit.position(s)
@@ -285,3 +295,167 @@ def print_neighbours_table(veh, L):
     cols_gap = ["gap avant [m]", "gap arrière [m]", "gap autre voie [m]"]
     return (df.style.format({"s [m]": "{:.1f}", "v [m/s]": "{:.1f}", **{c: "{:.1f}" for c in cols_gap}}, na_rep="—")
     .background_gradient(subset=cols_gap, cmap="RdYlGn", vmin=0, vmax=60).set_caption("Voisins de chaque véhicule (gap = pare-chocs à pare-chocs)"))
+
+#____DRIVING-STRATEGY____
+
+def cth_lineaire(gap, v, dv, params):
+    """Linear law with constant inter-vehicle time (ACC type, CTH in English)"""
+    vd = params["vd"]
+    s0 = params["s0"]
+    T = params["T"]
+
+    s_star = s0 + v * T
+
+    a_variation = (gap - s_star) / (T ** 2) + dv / T
+    a_libre = (vd - v) / T
+
+    return np.minimum(a_libre, a_variation)
+
+def idm(gap, v, dv, params):
+    """IDM's model (Intelligent Driver Model) """
+    vd    = params["vd"]
+    s0    = params["s0"]
+    T     = params["T"]
+    a_max = params["a_max"]
+    b     = params["b"]
+    delta = params["delta"]
+
+    s_star = s0 + np.maximum(0, v * T - (v * dv) / (2 * np.sqrt(a_max * b)))
+    gap_safe = np.maximum(gap, 1e-6)
+
+    return a_max * (1 - (v / vd) ** delta - (s_star / gap_safe) ** 2)
+
+def gipps(gap, v, dv, params):
+    """Gipps' model (1981)"""
+    vd = params["vd"]
+    s0 = params["s0"]
+    a = params["a_max"]
+    b = params["b"]
+    b_leader = params["b_leader"]
+    tau_g = params["tau_g"]
+
+    v_leader = np.maximum(0.0, v + dv)
+    v_free = v + 2.5 * a * tau_g * (1 - v / vd) * np.sqrt(np.maximum(0.0, 0.025 + v / vd))
+        
+    radicand = (b * tau_g) ** 2 + b * (2 * (gap - s0) - v * tau_g + (v_leader ** 2) / b_leader)
+    v_safe = np.maximum(0.0, -b * tau_g + np.sqrt(np.maximum(0.0, radicand)))
+
+    v_new = np.minimum(v_free, v_safe)
+    return (v_new - v) / tau_g
+
+def acceleration(gap, v, dv, params):
+    """Single entry point, called by step : points to the strategy params[“strategy”]"""
+    match params.get("strategy"):
+        case Strategy.dampStopNGo:
+            return cth_lineaire(gap, v, dv, params)
+        case Strategy.minBrakes:
+            return idm(gap, v, dv, params)
+        case Strategy.smoothMaxFlow:
+            return gipps(gap, v, dv, params)
+        case _:
+            raise ValueError('Strategy unknown')
+
+#____TIME-INTEGRATION_&_STEP____
+
+def v_integrer(v, acc, dt, params):
+    """Integrate [distance traveled, speed] for N vehicles over [0, dt] """
+    forced = params.get("forced", {})
+    a = np.array(acc, dtype=float).copy()
+    for i, a_i in forced.items():                 # S3: Forced Acceleration
+        a[i] = a_i
+    a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
+    a = np.where((v <= 0.0) & (a < 0.0), 0.0, a)      # no reverse (REAL speed)
+    a = np.where((v >= VLIM) & (a > 0.0), 0.0, a)     # not exceeding VLIM (REAL speed)
+
+    t_a = np.ones(len(v)) * dt
+    freine = a < 0
+    t_a[freine] = np.minimum(dt, v[freine] / -a[freine])            # Time to Stop
+    accel = a > 0
+    t_a[accel] = np.minimum(dt, (VLIM - v[accel]) / a[accel])       # Time to reach VLIM
+
+    v_new = v + a * t_a                                             # v + a·dt
+    dist  = v * t_a + 0.5 * a * t_a**2 + v_new * (dt - t_a)
+    return dist, np.clip(v_new, 0.0, VLIM)
+
+def integrer_scipy(gap, acc, v, has, lead_safe, dt, params):
+    """Integrate [distance traveled, speed] for N vehicles over [0, dt] using solve_ivp"""
+    N = len(v)
+    forced = params.get("forced", {})
+    delayed = params["tau"] > 0
+
+    def xdot(t, x):                                   # x = [distance traveled (N), speed (N)]
+        dist, vel = x[:N], x[N:]
+        g = np.maximum(np.where(has, gap + dist[lead_safe] - dist, GAP_LIBRE), 0.0)
+        dvel = np.where(has, vel[lead_safe] - vel, 0.0)
+        if delayed: a = acc.copy()
+        else: a = np.array(acceleration(g, vel, dvel, params), dtype=float)
+        for i, a_i in forced.items():                 # S3: Forced Acceleration
+            a[i] = a_i
+        a = np.clip(np.nan_to_num(a, nan=-BMAX), -BMAX, AMAX)
+        a = np.where((vel <= 0.0) & (a < 0.0), 0.0, a)      # no reverse (REAL speed)
+        a = np.where((vel >= VLIM) & (a > 0.0), 0.0, a)     # not exceeding VLIM (REAL speed)
+        return np.concatenate([vel, a])
+    t_integration = [0.0, dt]
+    x0 = np.concatenate([np.zeros(N), v])
+    sol = solve_ivp(xdot, t_integration, x0, t_eval=[dt], rtol=1e-3, atol=1e-4)
+    return sol.y[:N, -1], np.clip(sol.y[N:, -1], 0.0, VLIM)
+
+def step(s, v, dt, circuit, params):
+    """A time step dt for ONE line of vehicles (one lane, one direction of traffic).
+
+    s, v     : arrays (N,) : positions (increasing in the direction of traffic) and velocities
+    Returns s_new, v_new, info where info = dict(
+        a_eff   : actual acceleration applied (after saturation, before collision),
+        sat     : True if the vehicle is saturated at -BMAX,
+        impacts : relative speeds at the moment of impact for collisions in this step,
+        dist    : distance traveled during the step (for the non-folded position, i.e., Q)).
+    """
+    L = circuit.L
+    s = np.asarray(s, dtype=float)
+    v = np.asarray(v, dtype=float)
+    N = len(s)
+
+    # 1. Perception : leader, gap, dv (fictitious values if there is no leader)
+    veh = {"s": s, "v": v, "lane": np.zeros(N, int), "direction": np.ones(N, int)}
+    lead, gap, _, _ = neighbours(veh, L)
+    has = lead >= 0
+    gap = np.where(has & np.isfinite(gap), np.maximum(gap, 0.0), GAP_LIBRE)
+    lead_safe = np.where(has, lead, 0)
+
+    #1.2 Measured values, reaction time
+    g_p  = np.where(has, np.maximum(params["viewed_gap"], 0.0), GAP_LIBRE)
+    v_p  = params["viewed_v"]
+    dv_p = np.where(has, v_p[lead_safe] - v_p, 0.0)
+
+    # 2. Acceleration, followed by saturation in [-BMAX, AMAX], integration.
+    acc = acceleration(g_p, v_p, dv_p, params)
+    if params["fast"] == True: dist, v_new = v_integrer(v, acc, dt, params)
+    else:
+        dist, v_new = integrer_scipy(gap, acc, v, has, lead_safe, dt, params)
+
+    a_eff = (v_new - v) / dt
+    sat = a_eff <= -BMAX + 1e-9
+
+    # 3.  Collisions (incremental gap) and falling back behind the leader
+    impacts = []
+    nouveau_contact = gap > CONTACT_EPS          # separated from the leader AT THE START of the step
+    deja_compte     = np.zeros(N, dtype=bool)    # once per step (cascade)
+    for _ in range(N + 1):
+        gap_new = gap + np.where(has, dist[lead_safe], 0.0) - dist
+        neg = has & (gap_new < -1e-9)
+        if not neg.any():
+            break
+        todo = neg & ~neg[lead_safe]             # we process the leaders first (cascade)
+        if not todo.any():                      # Pathological case (entire ring in collision)
+            todo = neg
+        for i in np.flatnonzero(todo & nouveau_contact & ~deja_compte):
+            impact = (params.get("t", 0.0), int(i), float(v_new[i] - v_new[lead_safe[i]]))
+            impacts.append(impact)
+            deja_compte[i] = True
+        dist = np.where(todo, dist + gap_new, dist)   # move back until gap = 0
+        v_new = np.where(todo, v_new[lead_safe], v_new)   # matches the leader's speed
+
+    s_new = np.mod(s + dist, L)
+    gap_final = np.where(has, np.maximum(gap + dist[lead_safe] - dist, 0.0), GAP_LIBRE)   # gap AFTER the step
+    info = {"a_eff": a_eff, "sat": sat, "impacts": impacts, "dist": dist, "gap": gap_final}
+    return s_new, v_new, info

@@ -74,6 +74,8 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
+cache/
+
 # Translations
 *.mo
 *.pot
@@ -140,4 +142,10 @@ dmypy.json
 *.swp
 
 # virtual env
+
 venv/
+
+# local visualisation tool + rendered animations
+src/visualize.py
+outputs/
+report/main.bbl-SAVE-ERROR
